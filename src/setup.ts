@@ -9,7 +9,8 @@ export const signupFlag = 'signup_flow';
 export async function configureDemo(
   origin: string,
   credentials: (creatingAdmin: boolean) => Promise<{ email: string; password: string }>,
-  request = fetch
+  request = fetch,
+  allowPrivateBootstrap = false
 ) {
   let token: string | undefined;
   async function api<T>(path: string, data?: object): Promise<T> {
@@ -39,7 +40,7 @@ export async function configureDemo(
 
   const version = await api<{ self_hosted_data?: { has_users?: boolean } }>('/version/');
   const creatingAdmin = version.self_hosted_data?.has_users === false;
-  if (creatingAdmin && origin !== localFlagsmithUrl) {
+  if (creatingAdmin && origin !== localFlagsmithUrl && !allowPrivateBootstrap) {
     throw new Error('Create your first admin through the hosted instance’s protected setup before connecting it to Flagterm.');
   }
   const login = await credentials(creatingAdmin);

@@ -3,6 +3,7 @@ import { createInterface } from 'node:readline/promises';
 import { stdin, stdout } from 'node:process';
 import { Writable } from 'node:stream';
 import { startLocal } from './local.ts';
+import { chooseOption, deployGoogleCloud } from './google-cloud.ts';
 import { configureDemo, demoProjectName, localFlagsmithUrl, signupFlag } from './setup.ts';
 
 export function checkDocker(run = (args: string[]) =>
@@ -53,33 +54,66 @@ async function getCredentials(creatingAdmin: boolean) {
   }
 }
 
+async function pickHosting() {
+  const prompt = createInterface({ input: stdin, output: stdout });
+  async function ask(question: string) {
+    try {
+      return await prompt.question(question);
+    } finally {
+      prompt.pause();
+    }
+  }
+  try {
+    for (;;) {
+      const platform = await chooseOption(ask, 'Where should Flagterm host Flagsmith?', [
+        'Google Cloud', 'Render (not working)', 'Railway (not working)', 'AWS (not working)', 'Exit'
+      ]);
+      if (platform === 'Exit') return;
+      if (platform === 'Google Cloud') return await deployGoogleCloud(ask);
+      console.log('Choose Google Cloud to deploy today.');
+    }
+  } finally {
+    prompt.close();
+  }
+}
+
 async function main() {
   const args = process.argv.slice(2);
-  if (args.length > 1 || args.some(arg => !['--check', '--yes'].includes(arg))) {
-    throw new Error('Usage: npm start [-- --check | --yes]');
+  if (args.length > 1 || args.some(arg => !['--check', '--yes', '--local'].includes(arg))) {
+    throw new Error('Usage: npm start [-- --check | --yes | --local]');
   }
   if (args.includes('--check')) return checkDocker();
 
   const hosted = process.env.FLAGTERM_FLAGSMITH_URL?.trim();
+  if (!hosted && args.length === 0) {
+    if (!stdin.isTTY || !stdout.isTTY) throw new Error('Run the Google Cloud wizard in an interactive terminal.');
+    console.log('Flagterm · Host Flagsmith');
+    const cloud = await pickHosting();
+    if (!cloud) return;
+    process.once('exit', cloud.close);
+    try {
+      await launchSignup(new URL(cloud.origin), true);
+    } catch (error) {
+      cloud.close();
+      throw error;
+    }
+    return;
+  }
+
   const url = new URL(hosted || localFlagsmithUrl);
   if (hosted && (url.protocol !== 'https:' || url.username || url.password || url.pathname !== '/' || url.search || url.hash)) {
     throw new Error('Set FLAGTERM_FLAGSMITH_URL to the HTTPS origin of your self-hosted Flagsmith instance.');
   }
-  if (!hosted) checkDocker();
-  if (!args.includes('--yes')) {
-    if (!stdin.isTTY || !stdout.isTTY) throw new Error('Use --check for diagnostics or --yes for unattended setup.');
-    const prompt = createInterface({ input: stdin, output: stdout });
-    try {
-      const action = hosted ? `Set up the demo on ${url.origin}` : 'Start the local Flagsmith stack and set up the signup demo';
-      const answer = await prompt.question(action + '? [Y/n] ');
-      if (!['', 'y', 'yes'].includes(answer.trim().toLowerCase())) return;
-    } finally {
-      prompt.close();
-    }
+  if (!hosted) {
+    checkDocker();
+    await startLocal();
   }
+  await launchSignup(url);
+}
+
+async function launchSignup(url: URL, allowPrivateBootstrap = false) {
   const { startDemo } = await import('../demo/server.ts');
-  if (!hosted) await startLocal();
-  const environmentKey = await configureDemo(url.origin, getCredentials);
+  const environmentKey = await configureDemo(url.origin, getCredentials, fetch, allowPrivateBootstrap);
   console.log(`Flagsmith dashboard: ${url.origin}`);
   console.log(`Open ${demoProjectName} → Development and toggle ${signupFlag}. Refresh the demo to see the other flow.`);
   await startDemo(environmentKey, new URL('/api/v1/flags/', url).href);
