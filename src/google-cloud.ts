@@ -12,6 +12,7 @@ type Ask = (question: string) => Promise<string>;
 type Run = (args: string[]) => string;
 type Deployment = { project: string; zone: string; machine: string };
 export const cloudFlagsmithUrl = 'http://127.0.0.1:18000';
+const managedDescription = 'Managed by Flagterm';
 const cliDocs = 'https://docs.cloud.google.com/sdk/docs/install-sdk';
 
 function command(file: string, args: string[], interactive = false) {
@@ -119,7 +120,6 @@ docker compose --env-file .env.flagterm up -d
 export async function provision(run: (args: string[]) => Promise<string> | string, { project, zone, machine }: Deployment, startupFile: string) {
   const region = zone.slice(0, -2);
   const name = `flagterm-${zone}`;
-  const marker = 'Managed by Flagterm';
   const target = ['--project=' + project, '--quiet'];
 
   async function ensure(resource: string, label: string, scope: string[], config: string[]) {
@@ -129,10 +129,10 @@ export async function provision(run: (args: string[]) => Promise<string> | strin
       existing = (await run([...args, 'describe', name, ...scope, ...target, '--format=value(description)'])).trim();
     } catch (error) {
       if (!/was not found|notFound|HTTPError 404/i.test(String(error))) throw error;
-      await showProgress(`Creating ${label}`, async () => run([...args, 'create', name, ...scope, ...config, '--description=' + marker, ...target]));
+      await showProgress(`Creating ${label}`, async () => run([...args, 'create', name, ...scope, ...config, '--description=' + managedDescription, ...target]));
       return;
     }
-    if (existing !== marker) throw new Error(`A resource named ${name} already exists outside Flagterm. Use another project or zone.`);
+    if (existing !== managedDescription) throw new Error(`A resource named ${name} already exists outside Flagterm. Use another project or zone.`);
     console.log(`Reusing ${label}.`);
   }
 
@@ -171,13 +171,20 @@ export async function waitForBilling(run: Run, project: string, select = chooseO
   }
 }
 
+type Project = { projectId: string; name: string };
+
+function listProjects(run: Run): Project[] {
+  return JSON.parse(run(['projects', 'list', '--filter=lifecycleState:ACTIVE', '--format=json(projectId,name)']));
+}
+
+function projectLabel(project: Project) {
+  return project.projectId ? `${project.name} (${project.projectId})` : project.name;
+}
+
 export async function selectProject(run: Run, ask: Ask, select = chooseOption) {
   const create = { projectId: '', name: 'Create a new project' };
   for (;;) {
-    const projects = JSON.parse(run(['projects', 'list', '--filter=lifecycleState:ACTIVE', '--format=json(projectId,name)'])) as
-      { projectId: string; name: string }[];
-    const selection = await select('Google Cloud project', [...projects, create],
-      entry => entry.projectId ? `${entry.name} (${entry.projectId})` : entry.name);
+    const selection = await select('Google Cloud project', [...listProjects(run), create], projectLabel);
     let project = selection.projectId;
     if (selection === create) {
       const name = (await ask('Project name [Flagterm]: ')).trim() || 'Flagterm';
@@ -199,10 +206,37 @@ export async function selectProject(run: Run, ask: Ask, select = chooseOption) {
   }
 }
 
+type Instance = { name: string; zone: string; status: string; description: string };
+type CloudRun = (args: string[]) => string | Promise<string>;
+
+export async function stopDeployment(run: CloudRun, project: string, select = chooseOption) {
+  const instances: Instance[] = JSON.parse(await run([
+    'compute', 'instances', 'list', '--project=' + project, '--quiet', '--format=json(name,zone,status,description)'
+  ]));
+  const running = instances.filter(instance => instance.description === managedDescription &&
+    instance.name === 'flagterm-' + instance.zone.split('/').at(-1) && instance.status === 'RUNNING');
+  if (!running.length) {
+    console.log('No running Flagterm VMs found in this project.');
+    return;
+  }
+
+  const instance = await select('Which Flagterm VM should stop?', running, item => item.name);
+  const zone = instance.zone.split('/').at(-1);
+  console.log('Stopping ends VM compute charges and keeps your Flagsmith data. The boot disk can still incur charges.');
+  if (await select(`Stop ${instance.name} in ${project}?`, ['Cancel', 'Stop VM']) !== 'Stop VM') return;
+
+  await showProgress(`Stopping ${instance.name}`, async () =>
+    run(['compute', 'instances', 'stop', instance.name, '--zone=' + zone, '--project=' + project, '--quiet']));
+  console.log('VM stopped. To resume, select Deploy or resume and choose the same project and zone.');
+}
+
 export async function deployGoogleCloud(ask: Ask) {
+  const action = await chooseOption('Google Cloud', ['Deploy or resume', 'Stop an existing VM', 'Cancel']);
+  if (action === 'Cancel') return;
   const file = await googleCli();
   if (!file) return;
   const run: Run = args => command(file, args);
+  const runAsync = async (args: string[]) => (await runFile(file, args, { encoding: 'utf8' })).stdout;
   if (await chooseOption('Google Cloud sign-in', ['Sign in with Google', 'Use an existing Google Cloud CLI session']) === 'Sign in with Google') {
     console.log('Finish signing in on the Google page, then return here.');
     command(file, ['auth', 'login'], true);
@@ -210,6 +244,16 @@ export async function deployGoogleCloud(ask: Ask) {
   const account = run(['auth', 'list', '--filter=status:ACTIVE', '--format=value(account)']).trim();
   if (!account) throw new Error('Google Cloud has no active account. Run the wizard again and choose Sign in with Google.');
   console.log(`Signed in as ${account}`);
+  if (action === 'Stop an existing VM') {
+    const projects = listProjects(run);
+    if (!projects.length) {
+      console.log('No Google Cloud projects available for this account.');
+      return;
+    }
+    const { projectId } = await chooseOption('Project containing your Flagterm VM', projects, projectLabel);
+    await stopDeployment(runAsync, projectId);
+    return;
+  }
   const project = await selectProject(run, ask);
   const zone = await chooseOption('Choose a VM location', ['us-central1-a', 'asia-south1-a', 'europe-west1-b']);
   const machine = await chooseOption('Choose VM size', ['e2-medium', 'e2-standard-2'],
@@ -232,8 +276,7 @@ export async function deployGoogleCloud(ask: Ask) {
   try {
     const script = join(temporary, 'startup.sh');
     writeFileSync(script, startupScript(readFileSync(new URL('../compose.yaml', import.meta.url), 'utf8')));
-    name = await provision(async args => (await runFile(file, args, { encoding: 'utf8' })).stdout,
-      { project, zone, machine }, script);
+    name = await provision(runAsync, { project, zone, machine }, script);
   } finally {
     rmSync(temporary, { recursive: true, force: true });
   }

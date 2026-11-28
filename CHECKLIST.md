@@ -8,6 +8,7 @@
 - [ ] Verify both signup flows in a browser against a live Flagsmith instance.
 - [x] Add the hosting menu, Google Cloud CLI installation and sign-in, and Compute Engine deployment with an IAP tunnel. Document cleanup and disk retention.
 - [x] Use arrow-key menus, create Google Cloud projects from the wizard, and retry billing checks without restarting.
+- [x] Close the local demo and tunnel from a second wizard and stop a selected Google Cloud VM.
 - [ ] Verify a clean deployment, admin bootstrap, resumption and both demo flows in a billing-enabled Google Cloud project.
 - [ ] Publish a working HTTPS endpoint after admin setup. Verify an SDK request and guide optional custom DNS setup.
 - [ ] Measure signup completion in Flagsmith Experimentation and show its Bayesian results.

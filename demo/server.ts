@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
+import { registerDemoShutdown } from '../src/demo-session.ts';
 
 const flagKey = 'signup_flow';
 
@@ -63,7 +64,7 @@ export function createDemoServer(options: { database: DatabaseSync; environmentK
   });
 }
 
-export async function startDemo(environmentKey: string, flagsUrl: string) {
+export async function startDemo(environmentKey: string, flagsUrl: string, closeTunnel?: () => void) {
   const bundle = await build({
     entryPoints: [fileURLToPath(new URL('./signup.jsx', import.meta.url))],
     bundle: true,
@@ -85,6 +86,14 @@ export async function startDemo(environmentKey: string, flagsUrl: string) {
     database.close();
     throw error;
   });
+  try {
+    await registerDemoShutdown(async () => {
+      closeTunnel?.();
+      await new Promise<void>((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
+    });
+  } catch (error) {
+    console.warn(`Could not register terminal shutdown. Use Ctrl+C to stop this demo. ${error.message}`);
+  }
   console.log('Signup demo: http://127.0.0.1:4173');
 }
 

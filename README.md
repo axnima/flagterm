@@ -45,9 +45,11 @@ FLAGTERM_FLAGSMITH_URL=https://flags.example.com npm start
 
 ## Stop, resume, and clean up
 
-Press Ctrl+C to close the local demo and tunnel. The cloud VM and disk remain in your Google Cloud project. To resume, run `npm start` and choose the same project and zone. Flagterm reuses that VM at its existing size and restarts it if stopped.
+Press Ctrl+C in the terminal running the demo, or start a second wizard and select **Close the local demo** on Linux or macOS. This closes the local signup app and IAP tunnel. The cloud VM remains active until you stop it.
 
-To stop compute charges while keeping the data, stop the **flagterm-ZONE** instance in Compute Engine. Disk charges can continue. To remove the deployment entirely, delete the VM and its boot disk, then delete the matching firewall rule, subnet, and VPC. **Deleting the boot disk deletes your Flagsmith data.** [Compute Engine instances](https://console.cloud.google.com/compute/instances) · [VPC networks](https://console.cloud.google.com/networking/networks)
+To stop compute charges while keeping the data, run `npm start` and select **Google Cloud → Stop an existing VM**. Reuse your Google Cloud session, select the project and running Flagterm VM, and confirm **Stop VM**. You can also stop it from the Compute Engine console. Disk charges can continue. To resume, choose **Deploy or resume** with the same project and zone. [Stop or restart a VM](https://docs.cloud.google.com/compute/docs/instances/stop-start-instance)
+
+To remove the deployment entirely, delete the VM and its boot disk, then delete the matching firewall rule, subnet, and VPC. **Deleting the boot disk deletes your Flagsmith data.** [Compute Engine instances](https://console.cloud.google.com/compute/instances) · [VPC networks](https://console.cloud.google.com/networking/networks)
 
 ## Run without a cloud account
 

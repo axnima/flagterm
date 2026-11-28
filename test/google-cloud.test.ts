@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { provision, selectProject, startupScript, waitForBilling } from '../src/google-cloud.ts';
+import { provision, selectProject, startupScript, stopDeployment, waitForBilling } from '../src/google-cloud.ts';
 import type { chooseOption } from '../src/menu.ts';
 
 test('creates a project from an empty account and retries billing in place', async () => {
@@ -29,6 +29,31 @@ test('creates a project from an empty account and retries billing in place', asy
 test('billing check lets the user return to project selection', async () => {
   const select: typeof chooseOption = async (_question, options) => options[1];
   assert.equal(await waitForBilling(() => '{"billingEnabled":false}', 'flagterm-test', select), false);
+});
+
+test('stops only a selected running Flagterm VM, after confirmation', async () => {
+  const item = { name: 'flagterm-us-central1-a', zone: 'projects/demo/zones/us-central1-a',
+    status: 'RUNNING', description: 'Managed by Flagterm' };
+  const calls: string[][] = [];
+  const run = async (args: string[]) => {
+    calls.push(args);
+    return JSON.stringify([item, { ...item, description: 'Other deployment' }, { ...item, status: 'TERMINATED' }]);
+  };
+  let confirm = false;
+  const select: typeof chooseOption = async (_question, options) => {
+    if (typeof options[0] === 'object') {
+      assert.deepEqual(options, [item]);
+      return options[0];
+    }
+    return options[confirm ? 1 : 0];
+  };
+  await stopDeployment(run, 'demo', select);
+  assert.equal(calls.length, 1);
+  confirm = true;
+  await stopDeployment(run, 'demo', select);
+  assert.deepEqual(calls.at(-1), [
+    'compute', 'instances', 'stop', item.name, '--zone=us-central1-a', '--project=demo', '--quiet'
+  ]);
 });
 
 test('the VM bootstrap keeps credentials on the VM and reuses the Compose database', () => {

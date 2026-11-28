@@ -5,6 +5,7 @@ import { Writable } from 'node:stream';
 import { startLocal } from './local.ts';
 import { deployGoogleCloud } from './google-cloud.ts';
 import { chooseOption, MenuCancelled } from './menu.ts';
+import { closeLocalDemo } from './demo-session.ts';
 import { configureDemo, demoProjectName, localFlagsmithUrl, signupFlag } from './setup.ts';
 
 export function checkDocker(run = (args: string[]) =>
@@ -66,10 +67,16 @@ async function pickHosting() {
   }
   for (;;) {
     const platform = await chooseOption('Where should Flagterm host Flagsmith?', [
-      'Google Cloud', 'Render (not working)', 'Railway (not working)', 'AWS (not working)', 'Exit'
+      'Google Cloud', 'Render (not working)', 'Railway (not working)', 'AWS (not working)', 'Close the local demo', 'Exit'
     ]);
     if (platform === 'Exit') return;
     if (platform === 'Google Cloud') return deployGoogleCloud(ask);
+    if (platform === 'Close the local demo') {
+      console.log(await closeLocalDemo()
+        ? 'Local demo closed. To stop compute charges, also stop its VM under Google Cloud.'
+        : 'No manageable local demo found. For a demo started with an older Flagterm version, press Ctrl+C in its original terminal.');
+      continue;
+    }
     console.log('Choose Google Cloud to deploy today.');
   }
 }
@@ -89,7 +96,7 @@ async function main() {
     if (!cloud) return;
     process.once('exit', cloud.close);
     try {
-      await launchSignup(new URL(cloud.origin), true);
+      await launchSignup(new URL(cloud.origin), cloud.close);
     } catch (error) {
       cloud.close();
       throw error;
@@ -108,12 +115,12 @@ async function main() {
   await launchSignup(url);
 }
 
-async function launchSignup(url: URL, allowPrivateBootstrap = false) {
+async function launchSignup(url: URL, closeTunnel?: () => void) {
   const { startDemo } = await import('../demo/server.ts');
-  const environmentKey = await configureDemo(url.origin, getCredentials, fetch, allowPrivateBootstrap);
+  const environmentKey = await configureDemo(url.origin, getCredentials, fetch, Boolean(closeTunnel));
   console.log(`Flagsmith dashboard: ${url.origin}`);
   console.log(`Open ${demoProjectName} → Development and toggle ${signupFlag}. Refresh the demo to see the other flow.`);
-  await startDemo(environmentKey, new URL('/api/v1/flags/', url).href);
+  await startDemo(environmentKey, new URL('/api/v1/flags/', url).href, closeTunnel);
 }
 
 if (import.meta.main) {
