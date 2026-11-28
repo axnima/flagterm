@@ -50,3 +50,34 @@ test('requires protected first-admin setup on a hosted instance', async () => {
     assert.fail('Credentials must not be requested for unclaimed hosted instances');
   }, async () => Response.json({ self_hosted_data: { has_users: false } })), /protected setup/);
 });
+
+test('checks whether the first admin was created when the tunnel drops the response', async () => {
+  const paths: string[] = [];
+  let created = false;
+  const request = async (url: URL, init: RequestInit) => {
+    paths.push(url.pathname);
+    assert.equal(new Headers(init.headers).get('Connection'), 'close');
+    if (url.pathname === '/version/') return Response.json({ self_hosted_data: { has_users: created } });
+    if (url.pathname === '/api/v1/auth/users/') {
+      created = true;
+      throw new TypeError('fetch failed', { cause: Object.assign(new Error('other side closed'), { code: 'UND_ERR_SOCKET' }) });
+    }
+    if (url.pathname === '/api/v1/auth/login/') return Response.json({ key: 'session' });
+    return new Response(null, { status: 403 });
+  };
+  await assert.rejects(configureDemo('http://127.0.0.1:18000', async () => ({
+    email: 'admin@example.com', password: 'test-password'
+  }), request, true), /GET \/api\/v1\/organisations\/ returned HTTP 403/);
+  assert.deepEqual(paths, [
+    '/version/', '/api/v1/auth/users/', '/version/', '/api/v1/auth/login/', '/api/v1/organisations/'
+  ]);
+});
+
+test('reports the endpoint and socket error when first-admin creation could not be confirmed', async () => {
+  await assert.rejects(configureDemo(localFlagsmithUrl, async () => ({
+    email: 'admin@example.com', password: 'test-password'
+  }), async (url: URL) => {
+    if (url.pathname === '/version/') return Response.json({ self_hosted_data: { has_users: false } });
+    throw new TypeError('fetch failed', { cause: Object.assign(new Error('other side closed'), { code: 'UND_ERR_SOCKET' }) });
+  }), /POST \/api\/v1\/auth\/users\/.*other side closed \(UND_ERR_SOCKET\)/);
+});

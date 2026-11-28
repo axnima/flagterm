@@ -1,6 +1,9 @@
 type NamedResource = { id: number; name: string };
 type Project = NamedResource & { organisation: number };
 type Environment = NamedResource & { api_key: string; project: number };
+type Version = { self_hosted_data?: { has_users?: boolean } };
+
+class FlagsmithConnectionError extends Error {}
 
 export const localFlagsmithUrl = 'http://localhost:8000';
 export const demoProjectName = 'Flagterm Demo';
@@ -14,18 +17,33 @@ export async function configureDemo(
 ) {
   let token: string | undefined;
   async function api<T>(path: string, data?: object): Promise<T> {
-    const response = await request(new URL(path, origin), {
-      method: data ? 'POST' : 'GET',
-      headers: {
-        ...(data && { 'Content-Type': 'application/json' }),
-        ...(token && { Authorization: 'Token ' + token })
-      },
-      body: data ? JSON.stringify(data) : undefined,
-      signal: AbortSignal.timeout(10_000),
-      redirect: 'error'
-    });
-    if (!response.ok) throw new Error(`Flagsmith ${path.split('?')[0]} returned HTTP ${response.status}.`);
-    return response.json() as Promise<T>;
+    const method = data ? 'POST' : 'GET';
+    const endpoint = `${method} ${path.split('?')[0]}`;
+    let response: Response;
+    try {
+      response = await request(new URL(path, origin), {
+        method,
+        headers: {
+          // Avoid reusing connections across prompts through the IAP tunnel.
+          ...(allowPrivateBootstrap && { Connection: 'close' }),
+          ...(data && { 'Content-Type': 'application/json' }),
+          ...(token && { Authorization: 'Token ' + token })
+        },
+        body: data ? JSON.stringify(data) : undefined,
+        signal: AbortSignal.timeout(30_000),
+        redirect: 'manual'
+      });
+      if (response.ok) return await response.json() as T;
+    } catch (error) {
+      const cause = error instanceof Error && error.cause instanceof Error ? error.cause : error;
+      const message = cause instanceof Error ? cause.message : String(cause);
+      const code = (cause as NodeJS.ErrnoException | undefined)?.code;
+      throw new FlagsmithConnectionError(`Flagsmith ${endpoint} at ${origin} failed: ${message}${code ? ` (${code})` : ''}.`);
+    }
+    await response.body?.cancel();
+    const guidance = path === '/api/v1/auth/users/' && response.status === 400
+      ? ' Check the admin email and choose a strong password.' : '';
+    throw new Error(`Flagsmith ${endpoint} returned HTTP ${response.status}.${guidance}`);
   }
 
   async function find<T>(path: string, matches: (item: T) => boolean) {
@@ -38,17 +56,27 @@ export async function configureDemo(
     }
   }
 
-  const version = await api<{ self_hosted_data?: { has_users?: boolean } }>('/version/');
+  const version = await api<Version>('/version/');
   const creatingAdmin = version.self_hosted_data?.has_users === false;
   if (creatingAdmin && origin !== localFlagsmithUrl && !allowPrivateBootstrap) {
     throw new Error('Create your first admin through the hosted instance’s protected setup before connecting it to Flagterm.');
   }
   const login = await credentials(creatingAdmin);
-  const session = creatingAdmin
-    ? await api<{ key: string }>('/api/v1/auth/users/', {
+  let session: { key: string };
+  if (creatingAdmin) {
+    try {
+      session = await api('/api/v1/auth/users/', {
         ...login, re_password: login.password, first_name: 'Flagterm', last_name: 'Admin', superuser: true
-      })
-    : await api<{ key: string }>('/api/v1/auth/login/', login);
+      });
+    } catch (error) {
+      if (!(error instanceof FlagsmithConnectionError)) throw error;
+      const current = await api<Version>('/version/').catch(() => undefined);
+      if (current?.self_hosted_data?.has_users !== true) throw error;
+      session = await api('/api/v1/auth/login/', login);
+    }
+  } else {
+    session = await api('/api/v1/auth/login/', login);
+  }
   if (!session.key) throw new Error('Flagsmith sign-in did not return a session key.');
   token = session.key;
 
