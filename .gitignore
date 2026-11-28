@@ -8,3 +8,5 @@ dist/
 .codex/
 application_default_credentials.json
 *-credentials.json
+
+flagterm-subscribers.sqlite*

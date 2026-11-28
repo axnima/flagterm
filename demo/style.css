@@ -1,0 +1,19 @@
+:root { color-scheme: light; color: #252d24; background: #eaf2ed; font-family: system-ui, sans-serif; }
+body { margin: 0; border-top: 6px solid #315843; }
+main { width: min(33rem, calc(100% - 3rem)); margin: clamp(2.5rem, 10vh, 7rem) auto; }
+.edition { font: italic 1.25rem Georgia, serif; padding-bottom: 1rem; border-bottom: 1px solid #9ca996; }
+h1 { margin: 1.8rem 0 .5rem; font: 500 clamp(2.5rem, 8vw, 4.3rem)/1 Georgia, serif; letter-spacing: -.04em; }
+p { line-height: 1.55; color: #465342; }
+form { display: grid; gap: 1.15rem; margin-top: 2rem; }
+.step { margin: 0; font-size: .92rem; font-weight: 600; }
+label { display: grid; gap: .5rem; font-weight: 600; }
+input, button { font: inherit; border-radius: .35rem; }
+input { padding: .75rem; border: 1px solid #737e6d; background: #fffdf8; color: inherit; min-width: 0; }
+button { cursor: pointer; border: 1px solid #315843; padding: .7rem 1.15rem; background: #315843; color: #fff; font-weight: 650; }
+button:hover { background: #264535; }
+button:disabled { cursor: wait; opacity: .7; }
+.back { background: transparent; color: #264535; }
+.back:hover { background: #dae3d7; }
+.actions { display: flex; gap: .6rem; }
+:focus-visible { outline: 3px solid #315843; outline-offset: 3px; }
+[role="alert"] { color: #882e25; }

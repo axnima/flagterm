@@ -9,23 +9,34 @@ Install Node.js 24.2 or newer and Docker with Compose. Start the Docker engine, 
 ```sh
 git clone https://github.com/axnima/flagterm.git
 cd flagterm
+npm ci
 npm start
 ```
 
-Accept the prompt to start the local stack. Flagterm checks Docker, generates local secrets, starts PostgreSQL, runs the Flagsmith migrations, and waits for the API to respond. Open **http://localhost:8000** and choose **Get Started** to create your local admin account and organization.
+Accept the prompt and enter the email and password you want for the first Flagsmith admin. If you already have an account on this instance, sign in with it. Flagterm starts Flagsmith and PostgreSQL, creates or reuses the **Flagterm Demo** project and its **Development** environment, seeds `signup_flow` with a default of Off, and starts the local React app with the matching environment key. Changes to an existing flag are preserved.
 
-## Try a feature flag
+## Try the two mailing-list signup flows
 
-Create a project and a flag named `new_checkout` in the dashboard. Copy the client-side SDK key for the environment you are editing and read its flags:
+1. Open **http://127.0.0.1:4173**. The seeded flag starts Off, so the form shows email and name together.
+2. Open **http://localhost:8000**, select **Flagterm Demo → Development**, and turn `signup_flow` on. Refresh the demo to try the two-step form.
+3. Use example addresses such as `one@example.com` and `two@example.com`. Both flows save subscribers to `flagterm-subscribers.sqlite` in the project folder and show confirmation on screen. To inspect the saved signups, run this in another terminal.
+
+   ```sh
+   node -e "const db = new (require('node:sqlite').DatabaseSync)('flagterm-subscribers.sqlite', { readOnly: true }); console.table(db.prepare('SELECT email, name FROM subscribers ORDER BY email').all())"
+   ```
+
+The demo reads the flag from your self-hosted Flagsmith instance through the Flags API. [Flagsmith API overview](https://docs.flagsmith.com/integrating-with-flagsmith/flagsmith-api-overview)
+
+## Connect an existing hosted instance
+
+If you already self-host Flagsmith at an HTTPS URL and have created the first admin, run this command and sign in when prompted. Flagterm seeds the hosted instance and serves the sample app on your computer.
 
 ```sh
-curl -fsS http://localhost:8000/api/v1/flags/ -H 'X-Environment-Key: YOUR_CLIENT_SIDE_KEY'
+FLAGTERM_FLAGSMITH_URL=https://flags.example.com npm start
 ```
-
-Toggle the flag in that environment and repeat the request. The `enabled` field shows the value an application would receive from your own instance. [Flagsmith quickstart](https://docs.flagsmith.com/getting-started/quick-start)
 
 ## Stop and resume
 
-Run `docker compose --env-file .env.flagterm down` to stop the services. Keep the generated `.env.flagterm` file and the PostgreSQL volume. Run `npm start` again to resume with the same credentials and data.
+Press Ctrl+C to stop the signup app. For a local Flagsmith install, run `docker compose --env-file .env.flagterm down` to stop the services. Keep the generated `.env.flagterm` file and the PostgreSQL volume. Run `npm start` again to resume with the same credentials and data.
 
 Use `npm start -- --check` for Docker diagnostics and `npm test` for the automated checks.

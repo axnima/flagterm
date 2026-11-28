@@ -4,9 +4,17 @@
   "private": true,
   "description": "An interactive setup wizard for self-hosted Flagsmith",
   "type": "module",
-  "engines": { "node": ">=24.2.0" },
+  "engines": {
+    "node": ">=24.2.0"
+  },
   "scripts": {
     "start": "node src/cli.ts",
-    "test": "node --test --test-isolation=none test/*.test.ts"
+    "test": "node --test --test-isolation=none test/*.test.ts",
+    "demo": "node demo/server.ts"
+  },
+  "dependencies": {
+    "esbuild": "0.28.2",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
   }
 }

@@ -3,9 +3,12 @@
 - [x] Check Docker and Compose locally and report the first failing prerequisite.
 - [x] Implement local Compose startup, persistent PostgreSQL storage, migration ordering, and the API readiness check.
 - [ ] Smoke-test a clean install and a restart with a saved flag on a Docker-enabled machine.
-- [ ] Guide first-admin setup and connect a React sample app. Flip a flag and verify the app changes.
+- [x] Guide first-admin setup and implement a React mailing-list demo with two flag-controlled flows.
+- [x] Create or reuse the demo project, environment, and flag during startup, then launch the sample app.
+- [ ] Verify both signup flows in a browser against a live Flagsmith instance.
 - [ ] Add Google Cloud sign-in and a deployment cost preview. With user approval, provision one Compute Engine VM and run the same Compose stack on its persistent disk. Include cleanup and explain disk retention.
 - [ ] Publish a working HTTPS endpoint after admin setup. Verify an SDK request and guide optional custom DNS setup.
+- [ ] Measure signup completion in Flagsmith Experimentation and show its Bayesian results.
 - [ ] Guide Grafana and New Relic configuration through their web UIs and confirm a real flag-change event.
 - [ ] Record the demo video and add its public link to the README before submission.
 
