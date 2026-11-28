@@ -1,0 +1,12 @@
+{
+  "name": "create-flagterm",
+  "version": "0.1.0",
+  "private": true,
+  "description": "An interactive setup wizard for self-hosted Flagsmith",
+  "type": "module",
+  "engines": { "node": ">=24.2.0" },
+  "scripts": {
+    "start": "node src/cli.ts",
+    "test": "node --test --test-isolation=none test/*.test.ts"
+  }
+}

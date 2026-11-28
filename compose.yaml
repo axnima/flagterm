@@ -1,0 +1,48 @@
+name: flagterm
+
+x-flagsmith: &flagsmith
+  # shortcut: follows the upstream local quickstart tag, pin a release before publishing the submission.
+  image: docker.flagsmith.com/flagsmith/flagsmith:latest
+  environment:
+    DATABASE_URL: postgresql://postgres:${FLAGTERM_DB_PASSWORD:?Run npm start}@postgres:5432/flagsmith
+    DJANGO_SECRET_KEY: ${FLAGTERM_APP_SECRET:?Run npm start}
+    WAREHOUSE_CREDENTIALS_SECRET: ${FLAGTERM_WAREHOUSE_SECRET:?Run npm start}
+    FLAGSMITH_DOMAIN: localhost:8000
+    DJANGO_ALLOWED_HOSTS: localhost,127.0.0.1
+    TASK_RUN_METHOD: SYNCHRONOUSLY
+    USE_POSTGRES_FOR_ANALYTICS: "true"
+
+services:
+  postgres:
+    image: postgres:15-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: flagsmith
+      POSTGRES_PASSWORD: ${FLAGTERM_DB_PASSWORD:?Run npm start}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres", "-d", "flagsmith"]
+      interval: 2s
+      timeout: 2s
+      retries: 30
+
+  migrate-db:
+    <<: *flagsmith
+    command: migrate
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  flagsmith:
+    <<: *flagsmith
+    command: serve
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8000:8000"
+    depends_on:
+      migrate-db:
+        condition: service_completed_successfully
+
+volumes:
+  pgdata:
