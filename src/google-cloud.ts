@@ -1,4 +1,4 @@
-import { execFileSync, spawn } from 'node:child_process';
+import { execFile, execFileSync, spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
@@ -6,6 +6,7 @@ import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { chooseOption } from './menu.ts';
+import { promisify } from 'node:util';
 
 type Ask = (question: string) => Promise<string>;
 type Run = (args: string[]) => string;
@@ -18,6 +19,33 @@ function command(file: string, args: string[], interactive = false) {
     encoding: 'utf8',
     stdio: interactive ? 'inherit' : ['ignore', 'pipe', 'pipe']
   });
+}
+
+const runFile = promisify(execFile);
+const setupEstimate = 'Allow about 10 minutes for a first deployment after confirmation.';
+const bootTimeout = 8 * 60 * 1000;
+
+async function showProgress<T>(label: string, operation: () => Promise<T>) {
+  const started = Date.now();
+  const frames = ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏'];
+  let frame = 0;
+  const elapsed = () => Math.floor((Date.now() - started) / 1000) + 's';
+  console.log(label + '…');
+  const timer = process.stdout.isTTY ? setInterval(() => {
+    process.stdout.write(`\r${frames[frame++ % frames.length]} ${label} · ${elapsed()}`);
+  }, 120) : undefined;
+  try {
+    const result = await operation();
+    if (timer) process.stdout.write('\r\x1b[2K');
+    console.log(`✓ ${label} · ${elapsed()}`);
+    return result;
+  } catch (error) {
+    if (timer) process.stdout.write('\r\x1b[2K');
+    console.log(`✗ ${label} · ${elapsed()}`);
+    throw error;
+  } finally {
+    clearInterval(timer);
+  }
 }
 
 async function googleCli() {
@@ -88,42 +116,43 @@ docker compose --env-file .env.flagterm up -d
 `;
 }
 
-export function provision(run: Run, { project, zone, machine }: Deployment, startupFile: string) {
+export async function provision(run: (args: string[]) => Promise<string> | string, { project, zone, machine }: Deployment, startupFile: string) {
   const region = zone.slice(0, -2);
   const name = `flagterm-${zone}`;
   const marker = 'Managed by Flagterm';
   const target = ['--project=' + project, '--quiet'];
 
-  function ensure(resource: string, label: string, scope: string[], config: string[]) {
+  async function ensure(resource: string, label: string, scope: string[], config: string[]) {
     const args = ['compute', ...resource.split(' ')];
     let existing: string;
     try {
-      existing = run([...args, 'describe', name, ...scope, ...target, '--format=value(description)']).trim();
+      existing = (await run([...args, 'describe', name, ...scope, ...target, '--format=value(description)'])).trim();
     } catch (error) {
       if (!/was not found|notFound|HTTPError 404/i.test(String(error))) throw error;
-      console.log(`Creating ${label}…`);
-      run([...args, 'create', name, ...scope, ...config, '--description=' + marker, ...target]);
+      await showProgress(`Creating ${label}`, async () => run([...args, 'create', name, ...scope, ...config, '--description=' + marker, ...target]));
       return;
     }
     if (existing !== marker) throw new Error(`A resource named ${name} already exists outside Flagterm. Use another project or zone.`);
     console.log(`Reusing ${label}.`);
   }
 
-  run(['services', 'enable', 'compute.googleapis.com', 'iap.googleapis.com', ...target]);
-  ensure('networks', 'the private VPC', [], ['--subnet-mode=custom']);
-  ensure('networks subnets', 'the subnet', ['--region=' + region],
+  await showProgress('Enabling Compute Engine and IAP', async () => run(['services', 'enable', 'compute.googleapis.com', 'iap.googleapis.com', ...target]));
+  await ensure('networks', 'the private VPC', [], ['--subnet-mode=custom']);
+  await ensure('networks subnets', 'the subnet', ['--region=' + region],
     ['--network=' + name, '--range=10.48.0.0/24']);
-  ensure('firewall-rules', 'the IAP firewall rule', [], [
+  await ensure('firewall-rules', 'the IAP firewall rule', [], [
     '--network=' + name, '--allow=tcp:8000', '--source-ranges=35.235.240.0/20', '--target-tags=' + name
   ]);
-  ensure('instances', 'the Flagsmith VM', ['--zone=' + zone], [
+  await ensure('instances', 'the Flagsmith VM', ['--zone=' + zone], [
     '--subnet=' + name, '--tags=' + name, '--machine-type=' + machine,
     '--image-family=ubuntu-2404-lts-amd64', '--image-project=ubuntu-os-cloud',
     '--boot-disk-size=20GB', '--boot-disk-type=pd-standard', '--no-service-account', '--no-scopes',
     '--metadata=block-project-ssh-keys=TRUE', '--metadata-from-file=startup-script=' + startupFile
   ]);
-  const status = run(['compute', 'instances', 'describe', name, '--zone=' + zone, ...target, '--format=value(status)']).trim();
-  if (status === 'TERMINATED') run(['compute', 'instances', 'start', name, '--zone=' + zone, ...target]);
+  const status = (await run(['compute', 'instances', 'describe', name, '--zone=' + zone, ...target, '--format=value(status)'])).trim();
+  if (status === 'TERMINATED') {
+    await showProgress('Starting the existing VM', async () => run(['compute', 'instances', 'start', name, '--zone=' + zone, ...target]));
+  }
   return name;
 }
 
@@ -186,7 +215,9 @@ export async function deployGoogleCloud(ask: Ask) {
   const machine = await chooseOption('Choose VM size', ['e2-medium', 'e2-standard-2'],
     size => size === 'e2-medium' ? 'e2-medium (4 GB RAM)' : 'e2-standard-2 (8 GB RAM)');
   console.log(`\nProject ${project} · ${zone} · ${machine}\nFlagterm will create or reuse a VM with a 20 GB disk, outbound IPv4, and an IAP-only firewall rule. Compute, disk and networking may incur charges.\nGoogle Cloud pricing: https://cloud.google.com/compute/vm-instance-pricing`);
+  console.log(setupEstimate);
   if (await chooseOption('Deploy to this project?', ['Cancel', 'Deploy']) !== 'Deploy') return;
+  console.log('Deployment started. Keep this terminal open while Google Cloud creates the VM and starts Flagsmith.');
 
   const portCheck = createServer();
   await new Promise<void>((resolve, reject) => {
@@ -201,15 +232,20 @@ export async function deployGoogleCloud(ask: Ask) {
   try {
     const script = join(temporary, 'startup.sh');
     writeFileSync(script, startupScript(readFileSync(new URL('../compose.yaml', import.meta.url), 'utf8')));
-    name = provision(run, { project, zone, machine }, script);
+    name = await provision(async args => (await runFile(file, args, { encoding: 'utf8' })).stdout,
+      { project, zone, machine }, script);
   } finally {
     rmSync(temporary, { recursive: true, force: true });
   }
 
-  console.log('Opening an authenticated tunnel and waiting for Flagsmith. First boot may take several minutes.');
+  console.log('Opening the authenticated tunnel. The VM is installing Docker and preparing Flagsmith on first boot.');
   const tunnel = spawn(file, ['compute', 'start-iap-tunnel', name, '8000',
     '--local-host-port=127.0.0.1:18000', '--iap-tunnel-disable-connection-check',
-    '--project=' + project, '--zone=' + zone, '--quiet'], { stdio: ['ignore', 'pipe', 'pipe'] });
+    '--project=' + project, '--zone=' + zone, '--quiet', '--user-output-enabled'], {
+    stdio: ['ignore', 'pipe', 'pipe'],
+    // gcloud writes the listening notification to Python stdout, which buffers through a pipe.
+    env: { ...process.env, PYTHONUNBUFFERED: '1' }
+  });
   let listening = false;
   let tunnelError: Error | undefined;
   let details = '';
@@ -220,22 +256,33 @@ export async function deployGoogleCloud(ask: Ask) {
   tunnel.stdout.on('data', readTunnel);
   tunnel.stderr.on('data', readTunnel);
   tunnel.once('error', error => { tunnelError = error; });
-  tunnel.once('exit', () => { tunnelError = new Error('Google Cloud tunnel ended. ' + details.trim()); });
+  tunnel.once('close', () => { tunnelError ??= new Error('Google Cloud tunnel ended. ' + details.trim()); });
+  let lastCheck = 'The tunnel has not opened yet.';
   try {
-    const deadline = Date.now() + 480_000;
-    while (Date.now() < deadline) {
-      if (tunnelError) throw tunnelError;
-      if (listening) {
-        const health = await fetch(cloudFlagsmithUrl + '/health/liveness/', { signal: AbortSignal.timeout(3000) })
-          .catch(() => undefined);
-        await health?.body?.cancel();
-        if (health?.ok && !tunnelError) {
-          return { origin: cloudFlagsmithUrl, close: () => tunnel.kill() };
+    return await showProgress('Waiting for Flagsmith through IAP (up to 8 minutes)', async () => {
+      const deadline = Date.now() + bootTimeout;
+      while (Date.now() < deadline) {
+        if (tunnelError) throw tunnelError;
+        if (listening) {
+          try {
+            const health = await fetch(cloudFlagsmithUrl + '/health/liveness/', {
+              signal: AbortSignal.timeout(3000), redirect: 'manual'
+            });
+            await health.body?.cancel();
+            if (health.ok && !tunnelError) {
+              return { origin: cloudFlagsmithUrl, close: () => tunnel.kill() };
+            }
+            lastCheck = `Flagsmith health check returned HTTP ${health.status}.`;
+          } catch (error) {
+            const cause = error instanceof Error && error.cause instanceof Error ? error.cause.message : String(error);
+            lastCheck = `The local tunnel opened, but the health request failed. ${cause}`;
+          }
         }
+        await sleep(2500);
       }
-      await sleep(2500);
-    }
-    throw new Error('Flagsmith did not become healthy before the timeout.');
+      const output = details.trim();
+      throw new Error(`Flagsmith did not become healthy within 8 minutes.\n${lastCheck}${output ? '\nRecent tunnel output:\n' + output : ''}`);
+    });
   } catch (error) {
     tunnel.kill();
     throw new Error(`${error instanceof Error ? error.message : String(error)}\nInspect the VM startup log with:\n${file} compute instances get-serial-port-output ${name} --project=${project} --zone=${zone}\nFor tunnel permissions see https://docs.cloud.google.com/iap/docs/using-tcp-forwarding`);
