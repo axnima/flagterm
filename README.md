@@ -4,7 +4,7 @@ A terminal setup wizard for self-hosting open-source Flagsmith. Built for Toggle
 
 ## Deploy on Google Cloud
 
-You need Node.js 24.2 or newer, a Google account, and a Google Cloud project with billing enabled. If you are new to Google Cloud, sign in, create a project, and link a billing account or enroll in the free trial if eligible. Use a project you can administer, since Flagterm enables APIs and creates Compute Engine resources. [Create a project](https://console.cloud.google.com/projectcreate) · [Billing](https://console.cloud.google.com/billing) · [Google Cloud Free Program](https://docs.cloud.google.com/free/docs/free-cloud-features)
+You need Node.js 24.2 or newer, and a Google account. Choose a project you can administer or create one in the wizard. To deploy, link an active Cloud Billing account or enroll in the free trial if eligible. [Create a project](https://console.cloud.google.com/projectcreate) · [Billing](https://console.cloud.google.com/billing) · [Google Cloud Free Program](https://docs.cloud.google.com/free/docs/free-cloud-features)
 
 ```sh
 git clone https://github.com/axnima/flagterm.git
@@ -13,9 +13,9 @@ npm ci
 npm start
 ```
 
-1. Select **Google Cloud**. The terminal offers to install Google's CLI in your home directory on Linux and macOS if it is missing. Use Google's installer on other platforms. [Google Cloud CLI installation](https://docs.cloud.google.com/sdk/docs/install-sdk)
-2. Sign in in your browser, then choose your Google Cloud project, zone, and VM size in the terminal.
-3. Review the VM, disk, and networking before confirming. The VM, disk, and external IPv4 address can incur charges. [Compute Engine pricing](https://cloud.google.com/compute/vm-instance-pricing)
+1. Use the **Up** and **Down** arrows to highlight **Google Cloud**, then press **Enter**. The terminal offers to install Google's CLI in your home directory on Linux and macOS if it is missing. Use Google's installer on other platforms. [Google Cloud CLI installation](https://docs.cloud.google.com/sdk/docs/install-sdk)
+2. Sign in through your browser. In the terminal, select an existing project or **Create a new project** and enter a name and project ID. If billing is disabled, open the link shown, link an active billing account to that project, then select **Retry billing check**. The wizard stays open while you do this.
+3. Choose a zone and VM size. Review the VM, disk, and networking before confirming. The VM, disk, and external IPv4 address can incur charges. [Compute Engine pricing](https://cloud.google.com/compute/vm-instance-pricing)
 4. When Flagsmith is healthy, enter a first-admin email and password in the terminal. Flagterm creates **Flagterm Demo → Development**, seeds `signup_flow` with a default of Off, and starts the React demo.
 
 - **Flagsmith dashboard** at http://127.0.0.1:18000

@@ -3,7 +3,8 @@ import { createInterface } from 'node:readline/promises';
 import { stdin, stdout } from 'node:process';
 import { Writable } from 'node:stream';
 import { startLocal } from './local.ts';
-import { chooseOption, deployGoogleCloud } from './google-cloud.ts';
+import { deployGoogleCloud } from './google-cloud.ts';
+import { chooseOption, MenuCancelled } from './menu.ts';
 import { configureDemo, demoProjectName, localFlagsmithUrl, signupFlag } from './setup.ts';
 
 export function checkDocker(run = (args: string[]) =>
@@ -55,25 +56,21 @@ async function getCredentials(creatingAdmin: boolean) {
 }
 
 async function pickHosting() {
-  const prompt = createInterface({ input: stdin, output: stdout });
   async function ask(question: string) {
+    const prompt = createInterface({ input: stdin, output: stdout });
     try {
       return await prompt.question(question);
     } finally {
-      prompt.pause();
+      prompt.close();
     }
   }
-  try {
-    for (;;) {
-      const platform = await chooseOption(ask, 'Where should Flagterm host Flagsmith?', [
-        'Google Cloud', 'Render (not working)', 'Railway (not working)', 'AWS (not working)', 'Exit'
-      ]);
-      if (platform === 'Exit') return;
-      if (platform === 'Google Cloud') return await deployGoogleCloud(ask);
-      console.log('Choose Google Cloud to deploy today.');
-    }
-  } finally {
-    prompt.close();
+  for (;;) {
+    const platform = await chooseOption('Where should Flagterm host Flagsmith?', [
+      'Google Cloud', 'Render (not working)', 'Railway (not working)', 'AWS (not working)', 'Exit'
+    ]);
+    if (platform === 'Exit') return;
+    if (platform === 'Google Cloud') return deployGoogleCloud(ask);
+    console.log('Choose Google Cloud to deploy today.');
   }
 }
 
@@ -121,6 +118,10 @@ async function launchSignup(url: URL, allowPrivateBootstrap = false) {
 
 if (import.meta.main) {
   main().catch(error => {
+    if (error instanceof MenuCancelled) {
+      console.log('Setup cancelled.');
+      return;
+    }
     console.error(error.message);
     process.exitCode = 1;
   });

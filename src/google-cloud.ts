@@ -1,9 +1,11 @@
 import { execFileSync, spawn } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
 import { mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
+import { chooseOption } from './menu.ts';
 
 type Ask = (question: string) => Promise<string>;
 type Run = (args: string[]) => string;
@@ -18,7 +20,7 @@ function command(file: string, args: string[], interactive = false) {
   });
 }
 
-async function googleCli(ask: Ask) {
+async function googleCli() {
   const folder = join(homedir(), '.local', 'share', 'flagterm');
   const sdk = join(folder, 'google-cloud-sdk');
   const bundled = join(sdk, 'bin', 'gcloud');
@@ -36,7 +38,7 @@ async function googleCli(ask: Ask) {
   if (!['linux', 'darwin'].includes(os) || !arch) {
     throw new Error(`Install the Google Cloud CLI, then rerun Flagterm. ${cliDocs}`);
   }
-  if (!/^y(es)?$/i.test((await ask('Install the Google Cloud CLI from Google in your home directory? [y/N] ')).trim())) return;
+  if (await chooseOption('Install the Google Cloud CLI in your home directory?', ['Cancel', 'Install']) !== 'Install') return;
   mkdirSync(folder, { recursive: true });
   const staging = mkdtempSync(join(folder, 'gcloud-'));
   try {
@@ -125,40 +127,66 @@ export function provision(run: Run, { project, zone, machine }: Deployment, star
   return name;
 }
 
-export async function chooseOption<T>(ask: Ask, question: string, options: readonly T[], label: (option: T) => string = String) {
-  console.log(question);
-  options.forEach((option, index) => console.log(`  ${index + 1}) ${label(option)}`));
+export async function waitForBilling(run: Run, project: string, select = chooseOption) {
   for (;;) {
-    const answer = (await ask('Choose a number [1]: ')).trim() || '1';
-    const option = options[Number(answer) - 1];
-    if (/^\d+$/.test(answer) && option !== undefined) return option;
-    console.log(`Enter a number from 1 to ${options.length}.`);
+    try {
+      const status = JSON.parse(run(['billing', 'projects', 'describe', project, '--format=json', '--quiet']));
+      if (status.billingEnabled === true) return true;
+      console.log(`Billing is disabled for ${project}. Link an active billing account in Google Cloud Console.`);
+    } catch (error) {
+      console.log(`Could not check billing for ${project}. Confirm that your account can view billing for the project.\n${String(error)}`);
+    }
+    console.log(`https://console.cloud.google.com/billing/linkedaccount?project=${encodeURIComponent(project)}`);
+    const action = await select('After linking billing, retry the check here', ['Retry billing check', 'Choose another project']);
+    if (action === 'Choose another project') return false;
+  }
+}
+
+export async function selectProject(run: Run, ask: Ask, select = chooseOption) {
+  const create = { projectId: '', name: 'Create a new project' };
+  for (;;) {
+    const projects = JSON.parse(run(['projects', 'list', '--filter=lifecycleState:ACTIVE', '--format=json(projectId,name)'])) as
+      { projectId: string; name: string }[];
+    const selection = await select('Google Cloud project', [...projects, create],
+      entry => entry.projectId ? `${entry.name} (${entry.projectId})` : entry.name);
+    let project = selection.projectId;
+    if (selection === create) {
+      const name = (await ask('Project name [Flagterm]: ')).trim() || 'Flagterm';
+      const suggestedId = 'flagterm-' + randomBytes(4).toString('hex');
+      project = (await ask(`Globally unique project ID [${suggestedId}]: `)).trim() || suggestedId;
+      if (!/^[a-z][a-z0-9-]{4,28}[a-z0-9]$/.test(project)) {
+        console.log('Use 6–30 lowercase letters, digits, or hyphens. Start with a letter and end with a letter or digit.');
+        continue;
+      }
+      try {
+        run(['projects', 'create', project, '--name=' + name, '--quiet']);
+        console.log(`Created project ${project}.`);
+      } catch (error) {
+        console.log(`Could not create ${project}. Check that the ID is available and you have project creation permission.\n${String(error)}`);
+        continue;
+      }
+    }
+    if (await waitForBilling(run, project, select)) return project;
   }
 }
 
 export async function deployGoogleCloud(ask: Ask) {
-  const file = await googleCli(ask);
+  const file = await googleCli();
   if (!file) return;
   const run: Run = args => command(file, args);
-  if (await chooseOption(ask, 'Google Cloud sign-in', ['Sign in with Google', 'Use an existing Google Cloud CLI session']) === 'Sign in with Google') {
+  if (await chooseOption('Google Cloud sign-in', ['Sign in with Google', 'Use an existing Google Cloud CLI session']) === 'Sign in with Google') {
     console.log('Finish signing in on the Google page, then return here.');
     command(file, ['auth', 'login'], true);
   }
   const account = run(['auth', 'list', '--filter=status:ACTIVE', '--format=value(account)']).trim();
   if (!account) throw new Error('Google Cloud has no active account. Run the wizard again and choose Sign in with Google.');
   console.log(`Signed in as ${account}`);
-  const projects = JSON.parse(run(['projects', 'list', '--filter=lifecycleState:ACTIVE', '--format=json(projectId,name)'])) as
-    { projectId: string; name: string }[];
-  if (!projects.length) {
-    throw new Error('Create a project and link a billing account at https://console.cloud.google.com/projectcreate, then rerun Flagterm.');
-  }
-  const { projectId: project } = await chooseOption(ask, 'Choose a Google Cloud project with billing enabled', projects,
-    entry => `${entry.name} (${entry.projectId})`);
-  const zone = await chooseOption(ask, 'Choose a VM location', ['us-central1-a', 'asia-south1-a', 'europe-west1-b']);
-  const machine = await chooseOption(ask, 'Choose VM size', ['e2-medium', 'e2-standard-2'],
+  const project = await selectProject(run, ask);
+  const zone = await chooseOption('Choose a VM location', ['us-central1-a', 'asia-south1-a', 'europe-west1-b']);
+  const machine = await chooseOption('Choose VM size', ['e2-medium', 'e2-standard-2'],
     size => size === 'e2-medium' ? 'e2-medium (4 GB RAM)' : 'e2-standard-2 (8 GB RAM)');
   console.log(`\nProject ${project} · ${zone} · ${machine}\nFlagterm will create or reuse a VM with a 20 GB disk, outbound IPv4, and an IAP-only firewall rule. Compute, disk and networking may incur charges.\nGoogle Cloud pricing: https://cloud.google.com/compute/vm-instance-pricing`);
-  if (!/^y(es)?$/i.test((await ask('Deploy to this project? [y/N] ')).trim())) return;
+  if (await chooseOption('Deploy to this project?', ['Cancel', 'Deploy']) !== 'Deploy') return;
 
   const portCheck = createServer();
   await new Promise<void>((resolve, reject) => {

@@ -1,13 +1,34 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { chooseOption, provision, startupScript } from '../src/google-cloud.ts';
+import { provision, selectProject, startupScript, waitForBilling } from '../src/google-cloud.ts';
+import type { chooseOption } from '../src/menu.ts';
 
-test('the menu retries invalid input and supports its default choice', async () => {
-  const answers = ['0', ''];
-  const choice = await chooseOption(async () => answers.shift()!, 'Hosting', ['Google Cloud', 'Exit']);
-  assert.equal(choice, 'Google Cloud');
-  assert.equal(answers.length, 0);
+test('creates a project from an empty account and retries billing in place', async () => {
+  const calls: string[][] = [];
+  const choices: string[] = [];
+  const select: typeof chooseOption = async (question, options) => {
+    choices.push(question);
+    return options[0];
+  };
+  const input = ['Signup demo', 'flagterm-signup-test'];
+  let billingChecks = 0;
+  const project = await selectProject(args => {
+    calls.push(args);
+    if (args[1] === 'list') return '[]';
+    if (args[1] === 'create') return '';
+    return JSON.stringify({ billingEnabled: ++billingChecks === 2 });
+  }, async () => input.shift()!, select);
+  assert.equal(project, 'flagterm-signup-test');
+  assert.equal(billingChecks, 2);
+  assert.deepEqual(calls[1], ['projects', 'create', project, '--name=Signup demo', '--quiet']);
+  assert.deepEqual(calls[2], ['billing', 'projects', 'describe', project, '--format=json', '--quiet']);
+  assert.equal(choices.length, 2);
+});
+
+test('billing check lets the user return to project selection', async () => {
+  const select: typeof chooseOption = async (_question, options) => options[1];
+  assert.equal(await waitForBilling(() => '{"billingEnabled":false}', 'flagterm-test', select), false);
 });
 
 test('the VM bootstrap keeps credentials on the VM and reuses the Compose database', () => {
