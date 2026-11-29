@@ -17,6 +17,8 @@
 - [ ] Verify a clean deployment, admin bootstrap, resumption and both demo flows in a billing-enabled Google Cloud project.
 - [x] Add AWS EC2 deployment, Session Manager access, and stop/resume controls.
 - [ ] Verify AWS deployment, admin bootstrap, both signup flows, and data retention after stop/resume in an AWS account.
+- [x] Add Railway deployment, browser-based CLI sign-in, reconnect, stop, redeploy, and project cleanup.
+- [ ] Verify Railway in a live account, including browser sign-in, both signup flows, stop/redeploy with persisted data, and cleanup of a disposable project.
 - [ ] Verify a live SDK request over HTTPS and document optional custom DNS setup.
 - [ ] Measure signup completion in Flagsmith Experimentation and show its Bayesian results.
 - [ ] Guide Grafana and New Relic configuration through their web UIs and confirm a real flag-change event.

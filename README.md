@@ -45,6 +45,13 @@ If you are retrying a failed deploy after a fix is pushed, use **Manual Deploy �
 3. Keep the wizard open while using **http://localhost:18000** for the Flagsmith dashboard and **http://127.0.0.1:4173** for the signup demo. Set up the first admin when prompted. On a later run, choose the same AWS profile and region to reconnect or resume.
 4. Use **AWS → Stop the instance** to stop compute while keeping your data. Disk charges can continue. To remove everything, delete the `flagterm` stack in the CloudFormation console for that region. **Deleting the stack deletes the Flagsmith database.** [CloudFormation console](https://console.aws.amazon.com/cloudformation/home)
 
+## Deploy on Railway
+
+1. Install the current Railway CLI with `npm install -g @railway/cli`. Run `npm start` and choose **Railway → Deploy a new instance**. The wizard opens Railway sign-in in your browser if needed. Select a workspace and confirm that its plan has room for a project, two services, and a PostgreSQL volume. Both services count toward Railway usage. [Railway CLI](https://docs.railway.com/cli#installing-the-cli) · [Railway Free plan](https://docs.railway.com/pricing/free-plan)
+2. Enter a Flagsmith admin email and a password of at least 16 characters. The wizard creates a `flagterm` project, adds PostgreSQL, and deploys Flagsmith at a generated HTTPS URL. Keep the printed project link for logs and cleanup. The flags and admin live in Railway Postgres. Signups are saved on your computer. [Railway PostgreSQL](https://docs.railway.com/databases/postgresql)
+3. On later runs, choose **Connect to an existing instance** and paste the `https://…up.railway.app` URL. To take the web service offline and keep its database, choose **Stop Flagsmith** and select the same project and environment. PostgreSQL can continue to use resources. Choose **Redeploy Flagsmith** with the same project and environment to bring the web service back. [Railway down](https://docs.railway.com/cli/down)
+4. Choose **Delete a Flagterm project** for a full teardown. Select the dedicated `flagterm` project in Railway's CLI prompt and verify the project before confirming. **Deleting the project permanently removes its Flagsmith database and any other resources in the project.** [Railway project deletion](https://docs.railway.com/cli/delete)
+
 ## Try the two mailing-list signup flows
 
 1. Open **http://127.0.0.1:4173**. The seeded flag starts Off, so the form shows email and name together.

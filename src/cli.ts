@@ -5,6 +5,7 @@ import { Writable } from 'node:stream';
 import { startLocal } from './local.ts';
 import { deployGoogleCloud } from './google-cloud.ts';
 import { deployRender } from './render.ts';
+import { deployRailway } from './railway.ts';
 import { deployAws } from './aws.ts';
 import { chooseOption, MenuCancelled } from './menu.ts';
 import { closeLocalDemo } from './demo-session.ts';
@@ -69,19 +70,19 @@ async function pickHosting() {
   }
   for (;;) {
     const platform = await chooseOption('Where should Flagterm host Flagsmith?', [
-      'Google Cloud', 'Render', 'AWS', 'Railway (not working)', 'Close the local demo', 'Exit'
+      'Google Cloud', 'Render', 'AWS', 'Railway', 'Close the local demo', 'Exit'
     ]);
     if (platform === 'Exit') return;
     if (platform === 'Google Cloud') return deployGoogleCloud(ask);
     if (platform === 'Render') return deployRender(ask);
     if (platform === 'AWS') return deployAws();
+    if (platform === 'Railway') return deployRailway(ask, () => getCredentials(true));
     if (platform === 'Close the local demo') {
       console.log(await closeLocalDemo()
         ? 'Local demo closed. Your hosted instance is still managed by its provider.'
         : 'No manageable local demo found. For a demo started with an older Flagterm version, press Ctrl+C in its original terminal.');
       continue;
     }
-    console.log('Choose Google Cloud, Render, or AWS to deploy.');
   }
 }
 
@@ -101,7 +102,7 @@ async function main() {
     const close = 'close' in cloud ? cloud.close : undefined;
     if (close) process.once('exit', close);
     try {
-      await launchSignup(new URL(cloud.origin), close);
+      await launchSignup(new URL(cloud.origin), close, 'credentials' in cloud ? cloud.credentials : undefined);
     } catch (error) {
       close?.();
       throw error;
@@ -120,9 +121,9 @@ async function main() {
   await launchSignup(url);
 }
 
-async function launchSignup(url: URL, closeTunnel?: () => void) {
+async function launchSignup(url: URL, closeTunnel?: () => void, credentials?: Awaited<ReturnType<typeof getCredentials>>) {
   const { startDemo } = await import('../demo/server.ts');
-  const environmentKey = await configureDemo(url.origin, getCredentials, fetch, Boolean(closeTunnel));
+  const environmentKey = await configureDemo(url.origin, credentials ? async () => credentials : getCredentials, fetch, Boolean(closeTunnel));
   console.log(`Flagsmith dashboard: ${url.origin}`);
   console.log(`Open ${demoProjectName} → Development and toggle ${signupFlag}. Refresh the demo to see the other flow.`);
   await startDemo(environmentKey, new URL('/api/v1/flags/', url).href, closeTunnel);

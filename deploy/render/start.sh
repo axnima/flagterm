@@ -1,12 +1,16 @@
 #!/bin/sh
 set -eu
 
-: "${RENDER_EXTERNAL_HOSTNAME:?Render must provide the public hostname}"
-export FLAGSMITH_DOMAIN="$RENDER_EXTERNAL_HOSTNAME"
-export DJANGO_ALLOWED_HOSTS="$RENDER_EXTERNAL_HOSTNAME,localhost,127.0.0.1"
-export DJANGO_CSRF_TRUSTED_ORIGINS="https://$RENDER_EXTERNAL_HOSTNAME"
-export API_URL="https://$RENDER_EXTERNAL_HOSTNAME/api/v1/"
-# Render mounts a fresh /tmp, and migrations load metrics before the server starts.
+host=${RAILWAY_PUBLIC_DOMAIN:-${RENDER_EXTERNAL_HOSTNAME:-}}
+: "${host:?The hosting provider must supply a public hostname}"
+export FLAGSMITH_DOMAIN="$host"
+export DJANGO_ALLOWED_HOSTS="$host,localhost,127.0.0.1"
+if [ -n "${RAILWAY_PUBLIC_DOMAIN:-}" ]; then
+    export DJANGO_ALLOWED_HOSTS="$DJANGO_ALLOWED_HOSTS,healthcheck.railway.app"
+fi
+export DJANGO_CSRF_TRUSTED_ORIGINS="https://$host"
+export API_URL="https://$host/api/v1/"
+# The platform can mount a fresh /tmp, and migrations load metrics before serving.
 PROMETHEUS_MULTIPROC_DIR=$(mktemp -d "${TMPDIR:-/tmp}/flagsmith-prometheus.XXXXXX")
 export PROMETHEUS_MULTIPROC_DIR
 
