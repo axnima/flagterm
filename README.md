@@ -116,3 +116,7 @@ To remove the deployment entirely, delete the VM and its boot disk, then delete 
 Install Docker with Compose, start the Docker engine, and run `flagterm --local`. Use `flagterm --check` for Docker diagnostics. Stop the local stack from the same directory with `flagterm --stop-local`. [Flagsmith Docker prerequisites](https://docs.flagsmith.com/getting-started/run-locally-with-a-coding-agent)
 
 Run `npm test` for automated checks.
+
+## Project website
+
+The static landing page lives in [`docs/`](docs/index.html). To publish it at `https://axnima.github.io/flagterm/`, push the files to `main`, then open **Settings → Pages**, choose **Deploy from a branch**, and select **main → /docs → Save**. [GitHub Pages setup](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site)
