@@ -1,0 +1,42 @@
+services:
+  - type: web
+    name: flagterm-flagsmith
+    runtime: docker
+    plan: free
+    region: oregon
+    rootDir: deploy/render
+    autoDeployTrigger: "off"
+    healthCheckPath: /health/liveness/
+    envVars:
+      - key: PORT
+        value: "8000"
+      - key: GUNICORN_WORKERS
+        value: "1"
+      - key: GUNICORN_THREADS
+        value: "2"
+      - key: TASK_RUN_METHOD
+        value: SYNCHRONOUSLY
+      - key: USE_POSTGRES_FOR_ANALYTICS
+        value: "true"
+      - key: PREVENT_SIGNUP
+        value: "true"
+      - key: ALLOW_REGISTRATION_WITHOUT_INVITE
+        value: "false"
+      - key: ALLOW_ADMIN_INITIATION_VIA_URL
+        value: "false"
+      - key: DJANGO_SECRET_KEY
+        generateValue: true
+      - key: FLAGTERM_ADMIN_EMAIL
+        sync: false
+      - key: FLAGTERM_ADMIN_PASSWORD
+        sync: false
+      - key: DATABASE_URL
+        fromDatabase:
+          name: flagterm-postgres
+          property: connectionString
+
+databases:
+  - name: flagterm-postgres
+    plan: free
+    region: oregon
+    ipAllowList: []

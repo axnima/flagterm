@@ -4,6 +4,7 @@ import { stdin, stdout } from 'node:process';
 import { Writable } from 'node:stream';
 import { startLocal } from './local.ts';
 import { deployGoogleCloud } from './google-cloud.ts';
+import { deployRender } from './render.ts';
 import { chooseOption, MenuCancelled } from './menu.ts';
 import { closeLocalDemo } from './demo-session.ts';
 import { configureDemo, demoProjectName, localFlagsmithUrl, signupFlag } from './setup.ts';
@@ -67,17 +68,18 @@ async function pickHosting() {
   }
   for (;;) {
     const platform = await chooseOption('Where should Flagterm host Flagsmith?', [
-      'Google Cloud', 'Render (not working)', 'Railway (not working)', 'AWS (not working)', 'Close the local demo', 'Exit'
+      'Google Cloud', 'Render', 'Railway (not working)', 'AWS (not working)', 'Close the local demo', 'Exit'
     ]);
     if (platform === 'Exit') return;
     if (platform === 'Google Cloud') return deployGoogleCloud(ask);
+    if (platform === 'Render') return deployRender(ask);
     if (platform === 'Close the local demo') {
       console.log(await closeLocalDemo()
-        ? 'Local demo closed. To stop compute charges, also stop its VM under Google Cloud.'
+        ? 'Local demo closed. Your hosted instance is still managed by its provider.'
         : 'No manageable local demo found. For a demo started with an older Flagterm version, press Ctrl+C in its original terminal.');
       continue;
     }
-    console.log('Choose Google Cloud to deploy today.');
+    console.log('Choose Google Cloud or Render to deploy.');
   }
 }
 
@@ -90,15 +92,16 @@ async function main() {
 
   const hosted = process.env.FLAGTERM_FLAGSMITH_URL?.trim();
   if (!hosted && args.length === 0) {
-    if (!stdin.isTTY || !stdout.isTTY) throw new Error('Run the Google Cloud wizard in an interactive terminal.');
+    if (!stdin.isTTY || !stdout.isTTY) throw new Error('Run the hosting wizard in an interactive terminal.');
     console.log('Flagterm · Host Flagsmith');
     const cloud = await pickHosting();
     if (!cloud) return;
-    process.once('exit', cloud.close);
+    const close = 'close' in cloud ? cloud.close : undefined;
+    if (close) process.once('exit', close);
     try {
-      await launchSignup(new URL(cloud.origin), cloud.close);
+      await launchSignup(new URL(cloud.origin), close);
     } catch (error) {
-      cloud.close();
+      close?.();
       throw error;
     }
     return;

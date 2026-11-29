@@ -23,6 +23,17 @@ npm start
 
 Flagsmith and its PostgreSQL database run on the same Compute Engine VM. Keep the wizard open while using the dashboard and demo. The dashboard address forwards through an authenticated Google Cloud IAP tunnel. The React app and its subscriber database run on your computer. [Google Cloud IAP TCP forwarding](https://docs.cloud.google.com/iap/docs/using-tcp-forwarding)
 
+## Deploy on Render
+
+1. Sign up for Render or use your existing workspace. Run `npm start`, select **Render → Deploy a new instance**, and open the Blueprint link printed by the wizard. The Blueprint must be on the GitHub repository's default branch before Render can read it. [Render signup](https://dashboard.render.com/register) · [Deploy to Render](https://render.com/docs/deploy-to-render)
+2. Confirm both resources are on the **Free** plan. In Render, enter `FLAGTERM_ADMIN_EMAIL` and `FLAGTERM_ADMIN_PASSWORD` of at least 16 characters. The container applies migrations and creates your admin before it starts accepting traffic.
+3. Paste the web service's `https://…onrender.com` URL into the wizard. After the health check succeeds, enter those same Flagsmith credentials in the terminal. Flagterm seeds the demo project and serves the React app locally at **http://127.0.0.1:4173**.
+4. On later runs, choose **Connect to an existing instance** and paste the same Render URL.
+
+Render publishes the service at a public HTTPS URL. Creating new Flagsmith accounts is disabled, and managing flags requires signing in. The PostgreSQL database accepts private connections from Render. The web service sleeps after 15 minutes idle and free PostgreSQL expires after 30 days. Both resources are free within their limits. Bandwidth or build usage above the included allowance can be billed if a payment method is on file. [Render Free plans and limits](https://render.com/docs/free)
+
+To finish testing, close the local app with Ctrl+C and manage the Render web service and PostgreSQL database in the [Render dashboard](https://dashboard.render.com/). Deleting PostgreSQL removes your Flagsmith data.
+
 ## Try the two mailing-list signup flows
 
 1. Open **http://127.0.0.1:4173**. The seeded flag starts Off, so the form shows email and name together.
