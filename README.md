@@ -2,18 +2,31 @@
 
 A terminal setup wizard for self-hosting open-source Flagsmith. Built for Toggle Wars, Track 3.
 
+## Install Flagterm
+
+Run the CLI directly from GitHub with Node.js 24.2 or newer.
+
+```sh
+npm exec --yes --package=git+https://github.com/axnima/flagterm.git -- flagterm
+```
+
+To install `flagterm` as a persistent command, pack it first and install the tarball.
+
+```sh
+npm pack git+https://github.com/axnima/flagterm.git
+npm install --global ./create-flagterm-0.1.0.tgz
+flagterm
+```
+
+Run the CLI from the folder where you want the demo to store `flagterm-subscribers.sqlite`. Use the same folder for later runs to reuse your signups and local Docker credentials.
+
+For development from a clone, run `npm ci` and `npm start`.
+
 ## Deploy on Google Cloud
 
 You need Node.js 24.2 or newer, and a Google account. Choose a project you can administer or create one in the wizard. To deploy, link an active Cloud Billing account or enroll in the free trial if eligible. [Create a project](https://console.cloud.google.com/projectcreate) · [Billing](https://console.cloud.google.com/billing) · [Google Cloud Free Program](https://docs.cloud.google.com/free/docs/free-cloud-features)
 
-```sh
-git clone https://github.com/axnima/flagterm.git
-cd flagterm
-npm ci
-npm start
-```
-
-1. Use the **Up** and **Down** arrows to highlight **Google Cloud**, then press **Enter**. The terminal offers to install Google's CLI in your home directory on Linux and macOS if it is missing. Use Google's installer on other platforms. [Google Cloud CLI installation](https://docs.cloud.google.com/sdk/docs/install-sdk)
+1. Run `flagterm`. Use the **Up** and **Down** arrows to highlight **Google Cloud**, then press **Enter**. The terminal offers to install Google's CLI in your home directory on Linux and macOS if it is missing. Use Google's installer on other platforms. [Google Cloud CLI installation](https://docs.cloud.google.com/sdk/docs/install-sdk)
 2. Sign in through your browser. In the terminal, select an existing project or **Create a new project** and enter a name and project ID. If billing is disabled, open the link shown, link an active billing account to that project, then select **Retry billing check**. The wizard stays open while you do this.
 3. Choose a zone and VM size. Review the VM, disk, and networking before confirming. Allow about 10 minutes after confirmation for a first deployment. The wizard shows the current step and elapsed time. The VM, disk, and external IPv4 address can incur charges. [Compute Engine pricing](https://cloud.google.com/compute/vm-instance-pricing)
 4. When Flagsmith is healthy, enter a first-admin email and password in the terminal. Flagterm creates **Flagterm Demo → Development**, seeds `signup_flow` with a default of Off, and starts the React demo.
@@ -25,7 +38,7 @@ Flagsmith and its PostgreSQL database run on the same Compute Engine VM. Keep th
 
 ## Deploy on Render
 
-1. Run `npm start` and select **Render → Deploy a new instance**. The wizard opens the Blueprint in your browser and prints a fallback link. Sign in to Render or create an account there. The Blueprint must be on the GitHub repository's default branch before Render can read it. [Render signup](https://dashboard.render.com/register) · [Deploy to Render](https://render.com/docs/deploy-to-render)
+1. Run `flagterm` and select **Render → Deploy a new instance**. The wizard opens the Blueprint in your browser and prints a fallback link. Sign in to Render or create an account there. The Blueprint must be on the GitHub repository's default branch before Render can read it. [Render signup](https://dashboard.render.com/register) · [Deploy to Render](https://render.com/docs/deploy-to-render)
 2. Confirm both resources are on the **Free** plan. In Render, enter `FLAGTERM_ADMIN_EMAIL` and `FLAGTERM_ADMIN_PASSWORD` of at least 16 characters. The container applies migrations and creates your admin before it starts accepting traffic.
 3. Paste the web service's `https://…onrender.com` URL into the wizard. After the health check succeeds, enter those same Flagsmith credentials in the terminal. Flagterm seeds the demo project and serves the React app locally at **http://127.0.0.1:4173**.
 4. On later runs, choose **Connect to an existing instance** and paste the same Render URL.
@@ -41,13 +54,13 @@ If you are retrying a failed deploy after a fix is pushed, use **Manual Deploy �
 ## Deploy on AWS
 
 1. On Linux or macOS, install AWS CLI v2 and the Session Manager plugin. Sign in to your AWS CLI profile. Set `AWS_PROFILE` when using a named profile. The profile needs permission to create the Flagterm CloudFormation stack and its EC2, security group, and IAM resources, pass the instance role, read the public Ubuntu AMI parameter, and start a Session Manager port-forwarding session. [AWS CLI installation](https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html) · [Session Manager plugin](https://docs.aws.amazon.com/systems-manager/latest/userguide/session-manager-working-with-install-plugin.html)
-2. Run `npm start` and select **AWS → Deploy or resume**. Choose a region with a default VPC and a default subnet that has internet access. Review the AWS account and confirm the deployment. The `flagterm` stack creates one `t3.medium` instance with an encrypted 20 GB disk and a public IPv4 for outbound access. Flagsmith and PostgreSQL run on the instance. The instance security group has no inbound rules. EC2, the disk, and the public IPv4 can incur charges. [EC2 pricing](https://aws.amazon.com/ec2/pricing/on-demand/) · [Session Manager port forwarding](https://docs.aws.amazon.com/systems-manager/latest/userguide/session-manager-working-with-sessions-start.html#sessions-start-portforwarding)
+2. Run `flagterm` and select **AWS → Deploy or resume**. Choose a region with a default VPC and a default subnet that has internet access. Review the AWS account and confirm the deployment. The `flagterm` stack creates one `t3.medium` instance with an encrypted 20 GB disk and a public IPv4 for outbound access. Flagsmith and PostgreSQL run on the instance. The instance security group has no inbound rules. EC2, the disk, and the public IPv4 can incur charges. [EC2 pricing](https://aws.amazon.com/ec2/pricing/on-demand/) · [Session Manager port forwarding](https://docs.aws.amazon.com/systems-manager/latest/userguide/session-manager-working-with-sessions-start.html#sessions-start-portforwarding)
 3. Keep the wizard open while using **http://localhost:18000** for the Flagsmith dashboard and **http://127.0.0.1:4173** for the signup demo. Set up the first admin when prompted. On a later run, choose the same AWS profile and region to reconnect or resume.
 4. Use **AWS → Stop the instance** to stop compute while keeping your data. Disk charges can continue. To remove everything, delete the `flagterm` stack in the CloudFormation console for that region. **Deleting the stack deletes the Flagsmith database.** [CloudFormation console](https://console.aws.amazon.com/cloudformation/home)
 
 ## Deploy on Railway
 
-1. Install the current Railway CLI with `npm install -g @railway/cli`. Run `npm start` and choose **Railway → Deploy a new instance**. The wizard opens Railway sign-in in your browser if needed. Select a workspace and confirm that its plan has room for a project, two services, and a PostgreSQL volume. Both services count toward Railway usage. [Railway CLI](https://docs.railway.com/cli#installing-the-cli) · [Railway Free plan](https://docs.railway.com/pricing/free-plan)
+1. Install the current Railway CLI with `npm install -g @railway/cli`. Run `flagterm` and choose **Railway → Deploy a new instance**. The wizard opens Railway sign-in in your browser if needed. Select a workspace and confirm that its plan has room for a project, two services, and a PostgreSQL volume. Both services count toward Railway usage. [Railway CLI](https://docs.railway.com/cli#installing-the-cli) · [Railway Free plan](https://docs.railway.com/pricing/free-plan)
 2. Enter a Flagsmith admin email and a password of at least 16 characters. The wizard creates a `flagterm` project, adds PostgreSQL, and deploys Flagsmith at a generated HTTPS URL. Keep the printed project link for logs and cleanup. The flags and admin live in Railway Postgres. Signups are saved on your computer. [Railway PostgreSQL](https://docs.railway.com/databases/postgresql)
 3. On later runs, choose **Connect to an existing instance** and paste the `https://…up.railway.app` URL. To take the web service offline and keep its database, choose **Stop Flagsmith** and select the same project and environment. PostgreSQL can continue to use resources. Choose **Redeploy Flagsmith** with the same project and environment to bring the web service back. [Railway down](https://docs.railway.com/cli/down)
 4. Choose **Delete a Flagterm project** for a full teardown. Select the dedicated `flagterm` project in Railway's CLI prompt and verify the project before confirming. **Deleting the project permanently removes its Flagsmith database and any other resources in the project.** [Railway project deletion](https://docs.railway.com/cli/delete)
@@ -66,11 +79,11 @@ In **Flagterm Demo → Development**, edit the string value of `signup_button_te
 
 ### Try segment targeting
 
-Run `npm start` and deploy or reconnect through the wizard. It creates the **Beta preview** segment for identities with `demo_cohort=beta` and adds an enabled override for `signup_flow` in **Development**. The wizard reuses existing segments and overrides.
+Run `flagterm` and deploy or reconnect through the wizard. It creates the **Beta preview** segment for identities with `demo_cohort=beta` and adds an enabled override for `signup_flow` in **Development**. The wizard reuses existing segments and overrides.
 
 Compare **Standard preview** and **Beta preview** in the local demo. With the seeded environment default Off, Standard shows one form and Beta shows two steps. Beta uses Flagsmith’s identity evaluation with a synthetic identity. [Flagsmith Segments](https://docs.flagsmith.com/flagsmith-concepts/segments)
 
-To check a public HTTPS endpoint with the official Node.js SDK, copy the client-side key from **Flagterm Demo → Development → Environment Settings** and use your Render service URL. [Flagsmith SDK setup](https://docs.flagsmith.com/getting-started/quick-start)
+From a source checkout, to check a public HTTPS endpoint with the official Node.js SDK, copy the client-side key from **Flagterm Demo → Development → Environment Settings** and use your Render service URL. [Flagsmith SDK setup](https://docs.flagsmith.com/getting-started/quick-start)
 
 ```sh
 FLAGTERM_ENVIRONMENT_KEY='your-client-side-key' npm run check:https -- https://your-service.onrender.com
@@ -83,19 +96,19 @@ For a custom domain on Render, add the domain to the service, set the DNS record
 If you already self-host Flagsmith at an HTTPS URL and have created the first admin, run this command and sign in when prompted. Flagterm seeds the hosted instance and serves the sample app on your computer.
 
 ```sh
-FLAGTERM_FLAGSMITH_URL=https://flags.example.com npm start
+FLAGTERM_FLAGSMITH_URL=https://flags.example.com flagterm
 ```
 
 ## Stop, resume, and clean up
 
 Press Ctrl+C in the terminal running the demo, or start a second wizard and select **Close the local demo** on Linux or macOS. This closes the local signup app and IAP tunnel. The cloud VM remains active until you stop it.
 
-To stop compute charges while keeping the data, run `npm start` and select **Google Cloud → Stop an existing VM**. Reuse your Google Cloud session, select the project and running Flagterm VM, and confirm **Stop VM**. You can also stop it from the Compute Engine console. Disk charges can continue. To resume, choose **Deploy or resume** with the same project and zone. [Stop or restart a VM](https://docs.cloud.google.com/compute/docs/instances/stop-start-instance)
+To stop compute charges while keeping the data, run `flagterm` and select **Google Cloud → Stop an existing VM**. Reuse your Google Cloud session, select the project and running Flagterm VM, and confirm **Stop VM**. You can also stop it from the Compute Engine console. Disk charges can continue. To resume, choose **Deploy or resume** with the same project and zone. [Stop or restart a VM](https://docs.cloud.google.com/compute/docs/instances/stop-start-instance)
 
 To remove the deployment entirely, delete the VM and its boot disk, then delete the matching firewall rule, subnet, and VPC. **Deleting the boot disk deletes your Flagsmith data.** [Compute Engine instances](https://console.cloud.google.com/compute/instances) · [VPC networks](https://console.cloud.google.com/networking/networks)
 
 ## Run without a cloud account
 
-Install Docker with Compose, start the Docker engine, and run `npm start -- --local`. Use `npm start -- --check` for Docker diagnostics. Stop the local stack with `docker compose --env-file .env.flagterm down`. [Flagsmith Docker prerequisites](https://docs.flagsmith.com/getting-started/run-locally-with-a-coding-agent)
+Install Docker with Compose, start the Docker engine, and run `flagterm --local`. Use `flagterm --check` for Docker diagnostics. Stop the local stack from the same directory with `flagterm --stop-local`. [Flagsmith Docker prerequisites](https://docs.flagsmith.com/getting-started/run-locally-with-a-coding-agent)
 
 Run `npm test` for automated checks.

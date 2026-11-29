@@ -85,15 +85,15 @@ export function createDemoServer(options: { database: DatabaseSync; environmentK
 
 export async function startDemo(environmentKey: string, flagsUrl: string, closeTunnel?: () => void) {
   const bundle = await build({
-    entryPoints: [fileURLToPath(new URL('./signup.jsx', import.meta.url))],
+    entryPoints: [fileURLToPath(new URL('../demo/signup.jsx', import.meta.url))],
     bundle: true,
     minify: true,
     write: false
   });
   const database = new DatabaseSync('flagterm-subscribers.sqlite');
   const assets = new Map<string, [string, string]>([
-    ['/', ['text/html; charset=utf-8', readFileSync(new URL('./index.html', import.meta.url), 'utf8')]],
-    ['/style.css', ['text/css; charset=utf-8', readFileSync(new URL('./style.css', import.meta.url), 'utf8')]],
+    ['/', ['text/html; charset=utf-8', readFileSync(new URL('../demo/index.html', import.meta.url), 'utf8')]],
+    ['/style.css', ['text/css; charset=utf-8', readFileSync(new URL('../demo/style.css', import.meta.url), 'utf8')]],
     ['/signup.js', ['text/javascript; charset=utf-8', bundle.outputFiles[0].text]]
   ]);
   const server = createDemoServer({ database, environmentKey, flagsUrl, assets });
@@ -114,14 +114,4 @@ export async function startDemo(environmentKey: string, flagsUrl: string, closeT
     console.warn(`Could not register terminal shutdown. Use Ctrl+C to stop this demo. ${error.message}`);
   }
   console.log('Signup demo: http://127.0.0.1:4173');
-}
-
-if (import.meta.main) {
-  const environmentKey = process.env.FLAGTERM_ENVIRONMENT_KEY?.trim();
-  if (!environmentKey) {
-    console.error('Set FLAGTERM_ENVIRONMENT_KEY to your Flagsmith client-side environment key.');
-    process.exit(1);
-  }
-  const origin = process.env.FLAGTERM_FLAGSMITH_URL || 'http://localhost:8000';
-  await startDemo(environmentKey, new URL('/api/v1/flags/', origin).href);
 }

@@ -4,14 +4,20 @@
   "private": true,
   "description": "An interactive setup wizard for self-hosted Flagsmith",
   "type": "module",
+  "bin": {
+    "flagterm": "dist/flagterm.js"
+  },
+  "files": ["dist/flagterm.js", "compose.yaml", "deploy", "demo/index.html", "demo/signup.jsx", "demo/style.css"],
   "engines": {
     "node": ">=24.2.0"
   },
   "scripts": {
+    "build": "node scripts/build.mjs",
+    "prepare": "npm run build",
     "start": "node src/cli.ts",
     "test": "node --test --test-isolation=none test/*.test.ts",
     "check:https": "node src/check-https.ts",
-    "demo": "node demo/server.ts"
+    "demo": "node demo/cli.ts"
   },
   "dependencies": {
     "@flagsmith/nodejs": "9.1.0",

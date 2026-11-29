@@ -1,8 +1,9 @@
 import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { createInterface } from 'node:readline/promises';
 import { stdin, stdout } from 'node:process';
 import { Writable } from 'node:stream';
-import { startLocal } from './local.ts';
+import { startLocal, stopLocal } from './local.ts';
 import { deployGoogleCloud } from './google-cloud.ts';
 import { deployRender } from './render.ts';
 import { deployRailway } from './railway.ts';
@@ -88,10 +89,25 @@ async function pickHosting() {
 
 async function main() {
   const args = process.argv.slice(2);
-  if (args.length > 1 || args.some(arg => !['--check', '--yes', '--local'].includes(arg))) {
-    throw new Error('Usage: npm start [-- --check | --yes | --local]');
+  const usage = `Usage: flagterm [option]
+
+  --local        Run Flagsmith locally with Docker Compose
+  --stop-local   Stop the local stack and keep its data
+  --check        Check local Docker prerequisites
+  --version      Print the installed version
+  --help, -h     Show this help
+
+Run flagterm with no options to open the hosting wizard.`;
+  if (args.length > 1 || args.some(arg => !['--check', '--yes', '--local', '--stop-local', '--help', '-h', '--version'].includes(arg))) {
+    throw new Error(usage);
+  }
+  if (args.includes('--help') || args.includes('-h')) return console.log(usage);
+  if (args.includes('--version')) {
+    const manifest = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+    return console.log(manifest.version);
   }
   if (args.includes('--check')) return checkDocker();
+  if (args.includes('--stop-local')) return stopLocal();
 
   const hosted = process.env.FLAGTERM_FLAGSMITH_URL?.trim();
   if (!hosted && args.length === 0) {
