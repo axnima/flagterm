@@ -2,6 +2,9 @@
 body { margin: 0; border-top: 6px solid #315843; }
 main { width: min(33rem, calc(100% - 3rem)); margin: clamp(2.5rem, 10vh, 7rem) auto; }
 .edition { font: italic 1.25rem Georgia, serif; padding-bottom: 1rem; border-bottom: 1px solid #9ca996; }
+.preview { display: flex; flex-wrap: wrap; gap: .5rem 1rem; margin-top: 1rem; }
+.preview a { color: #315843; }
+.preview a[aria-current="page"] { font-weight: 700; }
 h1 { margin: 1.8rem 0 .5rem; font: 500 clamp(2.5rem, 8vw, 4.3rem)/1 Georgia, serif; letter-spacing: -.04em; }
 p { line-height: 1.55; color: #465342; }
 form { display: grid; gap: 1.15rem; margin-top: 2rem; }

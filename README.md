@@ -62,7 +62,13 @@ If you are retrying a failed deploy after a fix is pushed, use **Manual Deploy �
    node -e "const db = new (require('node:sqlite').DatabaseSync)('flagterm-subscribers.sqlite', { readOnly: true }); console.table(db.prepare('SELECT email, name FROM subscribers ORDER BY email').all())"
    ```
 
-The demo reads the flag from your self-hosted Flagsmith instance through the Flags API. [Flagsmith API overview](https://docs.flagsmith.com/integrating-with-flagsmith/flagsmith-api-overview)
+In **Flagterm Demo → Development**, edit the string value of `signup_button_text` to change the final submit button, and turn `signup_privacy_note` on to show where the signup data is stored. Refresh the demo after each change. The wizard creates both flags automatically, including when reconnecting to an older demo project, and preserves any existing flag values. The demo reads these settings from your self-hosted Flagsmith instance through the Flags API. [Flagsmith API overview](https://docs.flagsmith.com/integrating-with-flagsmith/flagsmith-api-overview)
+
+### Try segment targeting
+
+Run `npm start` and deploy or reconnect through the wizard. It creates the **Beta preview** segment for identities with `demo_cohort=beta` and adds an enabled override for `signup_flow` in **Development**. The wizard reuses existing segments and overrides.
+
+Compare **Standard preview** and **Beta preview** in the local demo. With the seeded environment default Off, Standard shows one form and Beta shows two steps. Beta uses Flagsmith’s identity evaluation with a synthetic identity. [Flagsmith Segments](https://docs.flagsmith.com/flagsmith-concepts/segments)
 
 To check a public HTTPS endpoint with the official Node.js SDK, copy the client-side key from **Flagterm Demo → Development → Environment Settings** and use your Render service URL. [Flagsmith SDK setup](https://docs.flagsmith.com/getting-started/quick-start)
 

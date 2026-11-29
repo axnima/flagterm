@@ -4,7 +4,7 @@ import { configureDemo, localFlagsmithUrl } from '../src/setup.ts';
 
 test('creates the first admin and demo resources, then reuses them on the next run', async () => {
   let hasUsers = false;
-  const resources = new Map<string, object[]>();
+  const resources = new Map<string, Record<string, unknown>[]>();
   const created: string[] = [];
   const request = async (input: URL, init: RequestInit) => {
     const path = input.pathname;
@@ -23,9 +23,8 @@ test('creates the first admin and demo resources, then reuses them on the next r
     const items = resources.get(path) ?? [];
     if (init.method === 'GET') return Response.json({ results: items, next: null });
     const data = JSON.parse(String(init.body));
-    if (path.endsWith('/features/')) {
-      assert.equal(data.name, 'signup_flow');
-      assert.equal(data.default_enabled, false);
+    if (path.endsWith('/create-segment-override/')) {
+      resources.set('/api/v1/features/feature-segments/', [{ segment: data.feature_segment.segment }]);
     }
     const item = { ...data, id: created.length + 1, api_key: 'demo-key' };
     resources.set(path, [...items, item]);
@@ -41,8 +40,21 @@ test('creates the first admin and demo resources, then reuses them on the next r
   assert.equal(await configureDemo(localFlagsmithUrl, credentials, request), 'demo-key');
   assert.deepEqual(prompted, [true, false]);
   assert.deepEqual(created, [
-    '/api/v1/organisations/', '/api/v1/projects/', '/api/v1/environments/', '/api/v1/projects/2/features/'
+    '/api/v1/organisations/', '/api/v1/projects/', '/api/v1/environments/',
+    '/api/v1/projects/2/features/', '/api/v1/projects/2/features/', '/api/v1/projects/2/features/',
+    '/api/v1/projects/2/segments/', '/api/v1/environments/demo-key/features/4/create-segment-override/'
   ]);
+  assert.deepEqual(resources.get('/api/v1/projects/2/features/')?.map(({ id, api_key, ...feature }) => feature), [
+    { name: 'signup_flow', type: 'STANDARD', default_enabled: false },
+    { name: 'signup_button_text', type: 'STANDARD', default_enabled: true, initial_value: 'Subscribe' },
+    { name: 'signup_privacy_note', type: 'STANDARD', default_enabled: false }
+  ]);
+  assert.deepEqual(resources.get('/api/v1/projects/2/segments/')?.[0].rules, [
+    { type: 'ALL', conditions: [{ property: 'demo_cohort', operator: 'EQUAL', value: 'beta' }] }
+  ]);
+  const override = resources.get('/api/v1/environments/demo-key/features/4/create-segment-override/')?.[0];
+  assert.equal(override?.enabled, true);
+  assert.deepEqual(override?.feature_segment, { segment: 7 });
 });
 
 test('requires protected first-admin setup on a hosted instance', async () => {

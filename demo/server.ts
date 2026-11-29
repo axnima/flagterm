@@ -4,8 +4,9 @@ import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 import { registerDemoShutdown } from '../src/demo-session.ts';
+import { defaultSignupButtonText, signupButtonFlag, signupFlag, signupPrivacyFlag } from '../src/setup.ts';
 
-const flagKey = 'signup_flow';
+type EvaluatedFlag = { feature: { name: string }; enabled: boolean; feature_state_value?: unknown };
 
 export function createDemoServer(options: { database: DatabaseSync; environmentKey: string; flagsUrl: string; assets: Map<string, [string, string]> }) {
   const { database, environmentKey, flagsUrl, assets } = options;
@@ -16,18 +17,36 @@ export function createDemoServer(options: { database: DatabaseSync; environmentK
       response.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
       response.end(JSON.stringify(body));
     };
+    const beta = request.url === '/api/flow?audience=beta';
+    const getFlow = request.method === 'GET' && (request.url === '/api/flow' || beta);
     try {
-      if (request.method === 'GET' && request.url === '/api/flow') {
-        const flags = await fetch(flagsUrl, {
-          headers: { 'X-Environment-Key': environmentKey },
+      if (getFlow) {
+        const flags = await fetch(beta ? new URL('../identities/', flagsUrl) : flagsUrl, {
+          headers: { 'X-Environment-Key': environmentKey, ...(beta && { 'Content-Type': 'application/json' }) },
+          ...(beta && {
+            method: 'POST',
+            body: JSON.stringify({
+              identifier: 'flagterm-beta-preview', transient: true,
+              traits: [{ trait_key: 'demo_cohort', trait_value: 'beta', transient: true }]
+            })
+          }),
           signal: AbortSignal.timeout(5000),
           redirect: 'error'
         });
         if (!flags.ok) throw new Error('Flagsmith rejected the flag request');
-        const values = await flags.json() as { feature: { name: string }; enabled: boolean }[];
-        const flag = values.find(value => value.feature.name === flagKey);
+        const result = await flags.json() as EvaluatedFlag[] | { flags: EvaluatedFlag[] };
+        const values = Array.isArray(result) ? result : result.flags;
+        const flag = values.find(value => value.feature.name === signupFlag);
         if (!flag) return json(503, { error: 'Create signup_flow in this Flagsmith environment, then refresh.' });
-        return json(200, { twoStep: flag.enabled === true });
+        const button = values.find(value => value.feature.name === signupButtonFlag);
+        const label = button?.enabled === true && typeof button.feature_state_value === 'string'
+          ? button.feature_state_value.trim() : '';
+        const privacy = values.find(value => value.feature.name === signupPrivacyFlag);
+        return json(200, {
+          twoStep: flag.enabled === true,
+          buttonText: label && label.length <= 40 ? label : defaultSignupButtonText,
+          showPrivacyNote: privacy?.enabled === true
+        });
       }
       if (request.method === 'POST' && request.url === '/api/subscribe') {
         if (request.headers['content-type'] !== 'application/json') {
@@ -57,7 +76,7 @@ export function createDemoServer(options: { database: DatabaseSync; environmentK
       response.writeHead(200, { 'Content-Type': asset[0] });
       response.end(asset[1]);
     } catch {
-      json(503, { error: request.url === '/api/flow'
+      json(503, { error: getFlow
         ? 'Could not read the flag. Check that Flagsmith is running and that the environment key is correct.'
         : 'Could not save the signup. Try again.' });
     }

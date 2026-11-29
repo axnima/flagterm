@@ -8,6 +8,9 @@ class FlagsmithConnectionError extends Error {}
 export const localFlagsmithUrl = 'http://localhost:8000';
 export const demoProjectName = 'Flagterm Demo';
 export const signupFlag = 'signup_flow';
+export const signupButtonFlag = 'signup_button_text';
+export const signupPrivacyFlag = 'signup_privacy_note';
+export const defaultSignupButtonText = 'Subscribe';
 
 export async function configureDemo(
   origin: string,
@@ -95,9 +98,25 @@ export async function configureDemo(
     ?? await api<Environment>(environments, { name: 'Development', project: project.id });
 
   const features = `/api/v1/projects/${project.id}/features/`;
-  if (!await find<NamedResource>(features, item => item.name === signupFlag)) {
-    await api<NamedResource>(features, { name: signupFlag, type: 'STANDARD', default_enabled: false });
+  async function ensureFeature(feature: { name: string; default_enabled: boolean; initial_value?: string }) {
+    return await find<NamedResource>(features, item => item.name === feature.name)
+      ?? await api<NamedResource>(features, { ...feature, type: 'STANDARD' });
   }
+  const flow = await ensureFeature({ name: signupFlag, default_enabled: false });
+  await ensureFeature({ name: signupButtonFlag, default_enabled: true, initial_value: defaultSignupButtonText });
+  await ensureFeature({ name: signupPrivacyFlag, default_enabled: false });
   if (!environment.api_key) throw new Error('Flagsmith did not return the demo environment key.');
+
+  const segments = `/api/v1/projects/${project.id}/segments/`;
+  const beta = await find<NamedResource>(segments, item => item.name === 'Beta preview')
+    ?? await api<NamedResource>(segments, {
+      name: 'Beta preview', rules: [{ type: 'ALL', conditions: [{ property: 'demo_cohort', operator: 'EQUAL', value: 'beta' }] }]
+    });
+  const overrides = `/api/v1/features/feature-segments/?environment=${environment.id}&feature=${flow.id}`;
+  if (!await find<{ segment: number }>(overrides, item => item.segment === beta.id)) {
+    await api(`/api/v1/environments/${encodeURIComponent(environment.api_key)}/features/${flow.id}/create-segment-override/`, {
+      enabled: true, feature_segment: { segment: beta.id }, feature_state_value: { type: 'unicode', string_value: '' }
+    });
+  }
   return environment.api_key;
 }

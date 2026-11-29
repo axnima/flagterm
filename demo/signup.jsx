@@ -2,7 +2,9 @@ import React, { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 
 function Signup() {
-  const [twoStep, setTwoStep] = useState(null);
+  const beta = new URLSearchParams(window.location.search).get('audience') === 'beta';
+  const [config, setConfig] = useState(null);
+  const { twoStep, buttonText, showPrivacyNote } = config ?? {};
   const [step, setStep] = useState(1);
   const [email, setEmail] = useState('');
   const [name, setName] = useState('');
@@ -11,14 +13,14 @@ function Signup() {
   const [subscribed, setSubscribed] = useState(false);
 
   useEffect(() => {
-    fetch('/api/flow')
+    fetch(beta ? '/api/flow?audience=beta' : '/api/flow')
       .then(async response => {
         const result = await response.json();
         if (!response.ok) throw new Error(result.error);
-        setTwoStep(result.twoStep);
+        setConfig(result);
       })
       .catch(error => setError(error.message));
-  }, []);
+  }, [beta]);
 
   useEffect(() => {
     if (step === 2) document.getElementById('name')?.focus();
@@ -49,11 +51,16 @@ function Signup() {
 
   return <main>
     <div className="edition">Field Notes</div>
+    <nav aria-label="Signup preview" className="preview">
+      <a href="/" aria-current={beta ? undefined : 'page'}>Standard preview</a>
+      <a href="/?audience=beta" aria-current={beta ? 'page' : undefined}>Beta preview</a>
+    </nav>
     <h1>{subscribed ? 'You’re on the list.' : 'Join the mailing list.'}</h1>
     {subscribed ? <p role="status">We saved your signup for {email}.</p> : <>
       <p>Try joining a demo newsletter with a test email address.</p>
-      {twoStep === null && !error && <p role="status">Checking signup flow…</p>}
-      {twoStep !== null && <form onSubmit={submit}>
+      {!config && !error && <p role="status">Checking signup flow…</p>}
+      {showPrivacyNote && <p>This demo saves your email and name in a local database.</p>}
+      {config && <form onSubmit={submit}>
         {twoStep && <p id="step" className="step">Step {step} of 2</p>}
         {(!twoStep || step === 1) && <label htmlFor="email">Email address
           <input id="email" type="email" autoComplete="email" maxLength={254} value={email}
@@ -64,7 +71,7 @@ function Signup() {
             onChange={event => setName(event.target.value)} required />
         </label>}
         <div className="actions">
-          <button disabled={saving}>{saving ? 'Saving…' : twoStep && step === 1 ? 'Continue' : 'Subscribe'}</button>
+          <button disabled={saving}>{saving ? 'Saving…' : twoStep && step === 1 ? 'Continue' : buttonText}</button>
           {twoStep && step === 2 && <button type="button" className="back" disabled={saving}
             onClick={() => { setError(''); setStep(1); }}>Back</button>}
         </div>
