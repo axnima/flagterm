@@ -10,7 +10,10 @@ export const demoProjectName = 'Flagterm Demo';
 export const signupFlag = 'signup_flow';
 export const signupButtonFlag = 'signup_button_text';
 export const signupPrivacyFlag = 'signup_privacy_note';
+export const signupHeadlineFlag = 'signup_headline';
+export const signupTopicsFlag = 'signup_topic_picker';
 export const defaultSignupButtonText = 'Subscribe';
+export const defaultSignupHeadline = 'A little more curiosity.';
 
 export async function configureDemo(
   origin: string,
@@ -105,6 +108,8 @@ export async function configureDemo(
   const flow = await ensureFeature({ name: signupFlag, default_enabled: false });
   await ensureFeature({ name: signupButtonFlag, default_enabled: true, initial_value: defaultSignupButtonText });
   await ensureFeature({ name: signupPrivacyFlag, default_enabled: false });
+  await ensureFeature({ name: signupHeadlineFlag, default_enabled: true, initial_value: defaultSignupHeadline });
+  await ensureFeature({ name: signupTopicsFlag, default_enabled: true });
   if (!environment.api_key) throw new Error('Flagsmith did not return the demo environment key.');
 
   const segments = `/api/v1/projects/${project.id}/segments/`;

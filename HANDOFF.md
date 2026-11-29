@@ -1,6 +1,6 @@
 # Flagterm handoff
 
-Flagterm is a Toggle Wars Track 3 terminal wizard that deploys self-hosted Flagsmith and starts a local React newsletter demo. The `signup_flow` flag switches between a single form and a two-step signup. Both flows save submissions to a local SQLite database.
+Flagterm is a Toggle Wars Track 3 terminal wizard that deploys self-hosted Flagsmith and starts a local React newsletter demo. The wizard seeds a feature flag for topic preferences, a beta segment for a two-step signup, and Remote Config for the landing headline. Both signup flows save submissions to a local SQLite database.
 
 ## Current state
 
@@ -17,7 +17,7 @@ Flagterm is a Toggle Wars Track 3 terminal wizard that deploys self-hosted Flags
 2. Install Flagterm using the [README](README.md#install-flagterm) and run `flagterm`. Select **Render → Deploy a new instance**. The Blueprint opens in your browser. Use the link printed in the terminal if the browser does not open.
 3. Sign in on Render and confirm that both the web service and PostgreSQL are on **Free**. Set `FLAGTERM_ADMIN_EMAIL` and `FLAGTERM_ADMIN_PASSWORD` in Render. The password must be at least 16 characters. Approve the Blueprint.
 4. Paste the service’s `https://…onrender.com` URL in the wizard. After the health check succeeds, sign in with the same Flagsmith credentials. If startup fails, open **Events** and **Logs** for the web service and check the first failing build, migration, or startup step. Share the relevant error without credentials or connection strings.
-5. Open the local demo at `http://127.0.0.1:4173` and submit a test address with the flag Off. In the Flagsmith dashboard, open **Flagterm Demo → Development**, turn `signup_flow` On, and refresh the local demo. Submit a second test address and confirm both were saved using the SQLite command in the [README](README.md#try-the-two-mailing-list-signup-flows).
+5. Follow the [README’s three demo steps](README.md#try-the-two-mailing-list-signup-flows). Submit a test address in each signup flow and confirm both were saved using the SQLite command.
 6. Press Ctrl+C and run the wizard again. Choose **Render → Connect to an existing instance**, enter the same URL, and verify that the project and flag state persist and the local subscriber records are still present. Update the [checklist](CHECKLIST.md) with what passed.
 
 Closing the wizard stops the local demo. Use **Render → Manage an existing deployment** for cancellation and deletion through the Render CLI. Its browser login authorizes the session. Open the dashboard for web service suspension, resumption, and Blueprint disconnect. Disconnect the Blueprint before deleting its resources. The free web service sleeps when idle, and free PostgreSQL expires after 30 days. Deleting the database removes Flagsmith data. [Render CLI](https://render.com/docs/cli) · [Free plan limits](https://render.com/docs/free)

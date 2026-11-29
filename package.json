@@ -7,7 +7,7 @@
   "bin": {
     "flagterm": "dist/flagterm.js"
   },
-  "files": ["dist/flagterm.js", "compose.yaml", "deploy", "demo/index.html", "demo/signup.jsx", "demo/style.css"],
+  "files": ["dist/flagterm.js", "compose.yaml", "deploy", "demo/index.html", "demo/signup.jsx", "demo/style.css", "demo/field-notes.webp"],
   "engines": {
     "node": ">=24.2.0"
   },

@@ -42,19 +42,22 @@ test('creates the first admin and demo resources, then reuses them on the next r
   assert.deepEqual(created, [
     '/api/v1/organisations/', '/api/v1/projects/', '/api/v1/environments/',
     '/api/v1/projects/2/features/', '/api/v1/projects/2/features/', '/api/v1/projects/2/features/',
+    '/api/v1/projects/2/features/', '/api/v1/projects/2/features/',
     '/api/v1/projects/2/segments/', '/api/v1/environments/demo-key/features/4/create-segment-override/'
   ]);
   assert.deepEqual(resources.get('/api/v1/projects/2/features/')?.map(({ id, api_key, ...feature }) => feature), [
     { name: 'signup_flow', type: 'STANDARD', default_enabled: false },
     { name: 'signup_button_text', type: 'STANDARD', default_enabled: true, initial_value: 'Subscribe' },
-    { name: 'signup_privacy_note', type: 'STANDARD', default_enabled: false }
+    { name: 'signup_privacy_note', type: 'STANDARD', default_enabled: false },
+    { name: 'signup_headline', type: 'STANDARD', default_enabled: true, initial_value: 'A little more curiosity.' },
+    { name: 'signup_topic_picker', type: 'STANDARD', default_enabled: true }
   ]);
   assert.deepEqual(resources.get('/api/v1/projects/2/segments/')?.[0].rules, [
     { type: 'ALL', conditions: [{ property: 'demo_cohort', operator: 'EQUAL', value: 'beta' }] }
   ]);
   const override = resources.get('/api/v1/environments/demo-key/features/4/create-segment-override/')?.[0];
   assert.equal(override?.enabled, true);
-  assert.deepEqual(override?.feature_segment, { segment: 7 });
+  assert.deepEqual(override?.feature_segment, { segment: 9 });
 });
 
 test('requires protected first-admin setup on a hosted instance', async () => {

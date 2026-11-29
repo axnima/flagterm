@@ -10,7 +10,7 @@ import { deployRailway } from './railway.ts';
 import { deployAws } from './aws.ts';
 import { chooseOption, MenuCancelled } from './menu.ts';
 import { closeLocalDemo } from './demo-session.ts';
-import { configureDemo, demoProjectName, localFlagsmithUrl, signupButtonFlag, signupFlag } from './setup.ts';
+import { configureDemo, demoProjectName, localFlagsmithUrl, signupHeadlineFlag, signupTopicsFlag } from './setup.ts';
 
 export function checkDocker(run = (args: string[]) =>
   execFileSync('docker', args, { encoding: 'utf8', timeout: 10_000, stdio: ['ignore', 'pipe', 'pipe'] }).trim()
@@ -141,7 +141,8 @@ async function launchSignup(url: URL, closeTunnel?: () => void, credentials?: Aw
   const { startDemo } = await import('../demo/server.ts');
   const environmentKey = await configureDemo(url.origin, credentials ? async () => credentials : getCredentials, fetch, Boolean(closeTunnel));
   console.log(`Flagsmith dashboard: ${url.origin}`);
-  console.log(`Compare Standard and Beta in the signup demo. In ${demoProjectName} → Development, edit ${signupFlag} or ${signupButtonFlag} and refresh.`);
+  console.log(`In ${demoProjectName} → Development, edit ${signupHeadlineFlag} or toggle ${signupTopicsFlag} and refresh.`);
+  console.log('Beta reader test URL: http://127.0.0.1:4173/?audience=beta');
   await startDemo(environmentKey, new URL('/api/v1/flags/', url).href, closeTunnel);
 }
 

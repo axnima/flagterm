@@ -29,7 +29,7 @@ You need Node.js 24.2 or newer, and a Google account. Choose a project you can a
 1. Run `flagterm`. Use the **Up** and **Down** arrows to highlight **Google Cloud**, then press **Enter**. The terminal offers to install Google's CLI in your home directory on Linux and macOS if it is missing. Use Google's installer on other platforms. [Google Cloud CLI installation](https://docs.cloud.google.com/sdk/docs/install-sdk)
 2. Sign in through your browser. In the terminal, select an existing project or **Create a new project** and enter a name and project ID. If billing is disabled, open the link shown, link an active billing account to that project, then select **Retry billing check**. The wizard stays open while you do this.
 3. Choose a zone and VM size. Review the VM, disk, and networking before confirming. Allow about 10 minutes after confirmation for a first deployment. The wizard shows the current step and elapsed time. The VM, disk, and external IPv4 address can incur charges. [Compute Engine pricing](https://cloud.google.com/compute/vm-instance-pricing)
-4. When Flagsmith is healthy, enter a first-admin email and password in the terminal. Flagterm creates **Flagterm Demo → Development**, seeds `signup_flow` with a default of Off, and starts the React demo.
+4. When Flagsmith is healthy, enter a first-admin email and password in the terminal. Flagterm creates **Flagterm Demo → Development**, seeds the signup flags and beta segment, and starts the React demo.
 
 - **Flagsmith dashboard** at http://127.0.0.1:18000
 - **Signup demo** at http://127.0.0.1:4173
@@ -67,21 +67,25 @@ If you are retrying a failed deploy after a fix is pushed, use **Manual Deploy �
 
 ## Try the two mailing-list signup flows
 
-1. Open **http://127.0.0.1:4173**. The seeded flag starts Off, so the form shows email and name together.
-2. Open the **Flagsmith dashboard** printed by the wizard, select **Flagterm Demo → Development**, and turn `signup_flow` on. Refresh the demo to try the two-step form.
-3. Use example addresses such as `one@example.com` and `two@example.com`. Both flows save subscribers to `flagterm-subscribers.sqlite` in the project folder and show confirmation on screen. To inspect the saved signups, run this in another terminal.
+Open the dashboard printed by the wizard and select **Flagterm Demo → Development**. Open the [public signup](http://127.0.0.1:4173/) and the [beta signup](http://127.0.0.1:4173/?audience=beta) in two browser tabs.
 
-   ```sh
-   node -e "const db = new (require('node:sqlite').DatabaseSync)('flagterm-subscribers.sqlite', { readOnly: true }); console.table(db.prepare('SELECT email, name FROM subscribers ORDER BY email').all())"
-   ```
+1. **Feature flag.** Turn `signup_topic_picker` off and refresh the public signup. The interest picker disappears. Turn it back on and refresh to bring it back.
+2. **Segment targeting.** Leave `signup_flow` off at the environment level. In the public tab, email and name appear together. In the beta tab, enter a test email and choose **Continue** to reach the second step. In Flagsmith, open `signup_flow` and show the enabled **Beta preview** segment override.
+3. **Remote Config.** Set the `signup_headline` value to `See familiar places differently.` and save. Refresh the public tab to see the new headline. Pick a topic and subscribe with a test address.
 
-In **Flagterm Demo → Development**, edit the string value of `signup_button_text` to change the final submit button, and turn `signup_privacy_note` on to show where the signup data is stored. Refresh the demo after each change. The wizard creates both flags automatically, including when reconnecting to an older demo project, and preserves any existing flag values. The demo reads these settings from your self-hosted Flagsmith instance through the Flags API. [Flagsmith API overview](https://docs.flagsmith.com/integrating-with-flagsmith/flagsmith-api-overview)
+Both flows save signups to `flagterm-subscribers.sqlite`. Run this from the folder where you launched Flagterm to inspect the saved preferences.
+
+```sh
+node -e "const db = new (require('node:sqlite').DatabaseSync)('flagterm-subscribers.sqlite', { readOnly: true }); console.table(db.prepare('SELECT email, name, topics FROM subscribers ORDER BY email').all())"
+```
+
+The wizard adds any missing flags when you reconnect to an older demo project and preserves existing values. `signup_button_text` and `signup_privacy_note` also control the submit label and the optional storage note. The demo reads settings from the self-hosted Flagsmith instance through the Flags API. [Flagsmith API overview](https://docs.flagsmith.com/integrating-with-flagsmith/flagsmith-api-overview)
 
 ### Try segment targeting
 
 Run `flagterm` and deploy or reconnect through the wizard. It creates the **Beta preview** segment for identities with `demo_cohort=beta` and adds an enabled override for `signup_flow` in **Development**. The wizard reuses existing segments and overrides.
 
-Compare **Standard preview** and **Beta preview** in the local demo. With the seeded environment default Off, Standard shows one form and Beta shows two steps. Beta uses Flagsmith’s identity evaluation with a synthetic identity. [Flagsmith Segments](https://docs.flagsmith.com/flagsmith-concepts/segments)
+The beta link sends the `demo_cohort=beta` trait to Flagsmith for a synthetic identity. Flagsmith evaluates the segment and applies the override. [Flagsmith Segments](https://docs.flagsmith.com/flagsmith-concepts/segments)
 
 From a source checkout, to check a public HTTPS endpoint with the official Node.js SDK, copy the client-side key from **Flagterm Demo → Development → Environment Settings** and use your Render service URL. [Flagsmith SDK setup](https://docs.flagsmith.com/getting-started/quick-start)
 

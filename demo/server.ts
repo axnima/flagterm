@@ -4,14 +4,21 @@ import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 import { registerDemoShutdown } from '../src/demo-session.ts';
-import { defaultSignupButtonText, signupButtonFlag, signupFlag, signupPrivacyFlag } from '../src/setup.ts';
+import {
+  defaultSignupButtonText, defaultSignupHeadline, signupButtonFlag, signupFlag,
+  signupHeadlineFlag, signupPrivacyFlag, signupTopicsFlag
+} from '../src/setup.ts';
 
 type EvaluatedFlag = { feature: { name: string }; enabled: boolean; feature_state_value?: unknown };
+const readerTopics = ['Design', 'Places', 'Culture'];
 
-export function createDemoServer(options: { database: DatabaseSync; environmentKey: string; flagsUrl: string; assets: Map<string, [string, string]> }) {
+export function createDemoServer(options: { database: DatabaseSync; environmentKey: string; flagsUrl: string; assets: Map<string, [string, string | Buffer]> }) {
   const { database, environmentKey, flagsUrl, assets } = options;
-  database.exec('CREATE TABLE IF NOT EXISTS subscribers (email TEXT PRIMARY KEY, name TEXT NOT NULL)');
-  const subscribe = database.prepare('INSERT INTO subscribers VALUES (?, ?) ON CONFLICT(email) DO NOTHING');
+  database.exec(`CREATE TABLE IF NOT EXISTS subscribers (email TEXT PRIMARY KEY, name TEXT NOT NULL, topics TEXT NOT NULL DEFAULT '[]')`);
+  if (!database.prepare('PRAGMA table_info(subscribers)').all().some(column => column.name === 'topics')) {
+    database.exec(`ALTER TABLE subscribers ADD COLUMN topics TEXT NOT NULL DEFAULT '[]'`);
+  }
+  const subscribe = database.prepare('INSERT INTO subscribers (email, name, topics) VALUES (?, ?, ?) ON CONFLICT(email) DO NOTHING');
   return createServer(async (request, response) => {
     const json = (status: number, body: object) => {
       response.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
@@ -38,14 +45,18 @@ export function createDemoServer(options: { database: DatabaseSync; environmentK
         const values = Array.isArray(result) ? result : result.flags;
         const flag = values.find(value => value.feature.name === signupFlag);
         if (!flag) return json(503, { error: 'Create signup_flow in this Flagsmith environment, then refresh.' });
-        const button = values.find(value => value.feature.name === signupButtonFlag);
-        const label = button?.enabled === true && typeof button.feature_state_value === 'string'
-          ? button.feature_state_value.trim() : '';
-        const privacy = values.find(value => value.feature.name === signupPrivacyFlag);
+        function textFlag(name: string, fallback: string, maxLength: number) {
+          const setting = values.find(value => value.feature.name === name);
+          if (setting?.enabled !== true || typeof setting.feature_state_value !== 'string') return fallback;
+          const text = setting.feature_state_value.trim();
+          return text && text.length <= maxLength ? text : fallback;
+        }
         return json(200, {
           twoStep: flag.enabled === true,
-          buttonText: label && label.length <= 40 ? label : defaultSignupButtonText,
-          showPrivacyNote: privacy?.enabled === true
+          buttonText: textFlag(signupButtonFlag, defaultSignupButtonText, 40),
+          headline: textFlag(signupHeadlineFlag, defaultSignupHeadline, 90),
+          showPrivacyNote: values.some(value => value.feature.name === signupPrivacyFlag && value.enabled),
+          topics: values.some(value => value.feature.name === signupTopicsFlag && value.enabled) ? readerTopics : []
         });
       }
       if (request.method === 'POST' && request.url === '/api/subscribe') {
@@ -68,10 +79,14 @@ export function createDemoServer(options: { database: DatabaseSync; environmentK
         if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !name || name.length > 100) {
           return json(400, { error: 'Enter a valid email address and a name up to 100 characters.' });
         }
-        subscribe.run(email, name);
+        const topics = payload.topics ?? [];
+        if (!Array.isArray(topics) || topics.length > readerTopics.length || !topics.every(topic => readerTopics.includes(topic))) {
+          return json(400, { error: 'Choose topics from the list shown on the form.' });
+        }
+        subscribe.run(email, name, JSON.stringify([...new Set(topics)]));
         return json(200, { subscribed: true });
       }
-      const asset = request.method === 'GET' && assets.get(request.url ?? '');
+      const asset = request.method === 'GET' && assets.get(request.url?.split('?', 1)[0] ?? '');
       if (!asset) return json(404, { error: 'Page unavailable.' });
       response.writeHead(200, { 'Content-Type': asset[0] });
       response.end(asset[1]);
@@ -91,9 +106,10 @@ export async function startDemo(environmentKey: string, flagsUrl: string, closeT
     write: false
   });
   const database = new DatabaseSync('flagterm-subscribers.sqlite');
-  const assets = new Map<string, [string, string]>([
+  const assets = new Map<string, [string, string | Buffer]>([
     ['/', ['text/html; charset=utf-8', readFileSync(new URL('../demo/index.html', import.meta.url), 'utf8')]],
     ['/style.css', ['text/css; charset=utf-8', readFileSync(new URL('../demo/style.css', import.meta.url), 'utf8')]],
+    ['/field-notes.webp', ['image/webp', readFileSync(new URL('../demo/field-notes.webp', import.meta.url))]],
     ['/signup.js', ['text/javascript; charset=utf-8', bundle.outputFiles[0].text]]
   ]);
   const server = createDemoServer({ database, environmentKey, flagsUrl, assets });
