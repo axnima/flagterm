@@ -25,7 +25,7 @@ Flagsmith and its PostgreSQL database run on the same Compute Engine VM. Keep th
 
 ## Deploy on Render
 
-1. Sign up for Render or use your existing workspace. Run `npm start`, select **Render → Deploy a new instance**, and open the Blueprint link printed by the wizard. The Blueprint must be on the GitHub repository's default branch before Render can read it. [Render signup](https://dashboard.render.com/register) · [Deploy to Render](https://render.com/docs/deploy-to-render)
+1. Run `npm start` and select **Render → Deploy a new instance**. The wizard opens the Blueprint in your browser and prints a fallback link. Sign in to Render or create an account there. The Blueprint must be on the GitHub repository's default branch before Render can read it. [Render signup](https://dashboard.render.com/register) · [Deploy to Render](https://render.com/docs/deploy-to-render)
 2. Confirm both resources are on the **Free** plan. In Render, enter `FLAGTERM_ADMIN_EMAIL` and `FLAGTERM_ADMIN_PASSWORD` of at least 16 characters. The container applies migrations and creates your admin before it starts accepting traffic.
 3. Paste the web service's `https://…onrender.com` URL into the wizard. After the health check succeeds, enter those same Flagsmith credentials in the terminal. Flagterm seeds the demo project and serves the React app locally at **http://127.0.0.1:4173**.
 4. On later runs, choose **Connect to an existing instance** and paste the same Render URL.
@@ -33,6 +33,13 @@ Flagsmith and its PostgreSQL database run on the same Compute Engine VM. Keep th
 Render publishes the service at a public HTTPS URL. Creating new Flagsmith accounts is disabled, and managing flags requires signing in. The PostgreSQL database accepts private connections from Render. The web service sleeps after 15 minutes idle and free PostgreSQL expires after 30 days. Both resources are free within their limits. Bandwidth or build usage above the included allowance can be billed if a payment method is on file. [Render Free plans and limits](https://render.com/docs/free)
 
 To finish testing, close the local app with Ctrl+C and manage the Render web service and PostgreSQL database in the [Render dashboard](https://dashboard.render.com/). Deleting PostgreSQL removes your Flagsmith data.
+
+## Deploy on AWS
+
+1. On Linux or macOS, install AWS CLI v2 and the Session Manager plugin. Sign in to your AWS CLI profile. Set `AWS_PROFILE` when using a named profile. The profile needs permission to create the Flagterm CloudFormation stack and its EC2, security group, and IAM resources, pass the instance role, read the public Ubuntu AMI parameter, and start a Session Manager port-forwarding session. [AWS CLI installation](https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html) · [Session Manager plugin](https://docs.aws.amazon.com/systems-manager/latest/userguide/session-manager-working-with-install-plugin.html)
+2. Run `npm start` and select **AWS → Deploy or resume**. Choose a region with a default VPC and a default subnet that has internet access. Review the AWS account and confirm the deployment. The `flagterm` stack creates one `t3.medium` instance with an encrypted 20 GB disk and a public IPv4 for outbound access. Flagsmith and PostgreSQL run on the instance. The instance security group has no inbound rules. EC2, the disk, and the public IPv4 can incur charges. [EC2 pricing](https://aws.amazon.com/ec2/pricing/on-demand/) · [Session Manager port forwarding](https://docs.aws.amazon.com/systems-manager/latest/userguide/session-manager-working-with-sessions-start.html#sessions-start-portforwarding)
+3. Keep the wizard open while using **http://localhost:18000** for the Flagsmith dashboard and **http://127.0.0.1:4173** for the signup demo. Set up the first admin when prompted. On a later run, choose the same AWS profile and region to reconnect or resume.
+4. Use **AWS → Stop the instance** to stop compute while keeping your data. Disk charges can continue. To remove everything, delete the `flagterm` stack in the CloudFormation console for that region. **Deleting the stack deletes the Flagsmith database.** [CloudFormation console](https://console.aws.amazon.com/cloudformation/home)
 
 ## Try the two mailing-list signup flows
 
@@ -45,6 +52,14 @@ To finish testing, close the local app with Ctrl+C and manage the Render web ser
    ```
 
 The demo reads the flag from your self-hosted Flagsmith instance through the Flags API. [Flagsmith API overview](https://docs.flagsmith.com/integrating-with-flagsmith/flagsmith-api-overview)
+
+To check a public HTTPS endpoint with the official Node.js SDK, copy the client-side key from **Flagterm Demo → Development → Environment Settings** and use your Render service URL. [Flagsmith SDK setup](https://docs.flagsmith.com/getting-started/quick-start)
+
+```sh
+FLAGTERM_ENVIRONMENT_KEY='your-client-side-key' npm run check:https -- https://your-service.onrender.com
+```
+
+For a custom domain on Render, add the domain to the service, set the DNS records Render gives you, and wait for TLS verification. Then use that HTTPS origin in the SDK check. [Render custom domains](https://render.com/docs/custom-domains)
 
 ## Connect an existing hosted instance
 

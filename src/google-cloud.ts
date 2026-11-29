@@ -6,6 +6,7 @@ import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { chooseOption } from './menu.ts';
+import { vmStartupScript } from './vm.ts';
 import { promisify } from 'node:util';
 
 type Ask = (question: string) => Promise<string>;
@@ -88,33 +89,7 @@ async function googleCli() {
 }
 
 export function startupScript(compose: string) {
-  const privatePort = '"127.0.0.1:8000:8000"';
-  if (!compose.includes(privatePort)) throw new Error('Expected the local Flagsmith port mapping in compose.yaml.');
-  const cloudCompose = compose.replace(privatePort, '"8000:8000"')
-    .replace('FLAGSMITH_DOMAIN: localhost:8000', `FLAGSMITH_DOMAIN: 127.0.0.1:18000
-    API_URL: ${cloudFlagsmithUrl}/api/v1/`);
-  return `#!/bin/bash
-set -euo pipefail
-export DEBIAN_FRONTEND=noninteractive
-install -d -m 700 /opt/flagterm
-cd /opt/flagterm
-if ! docker compose version >/dev/null 2>&1; then
-  apt-get -o DPkg::Lock::Timeout=120 update
-  apt-get -o DPkg::Lock::Timeout=120 install -y docker.io docker-compose-v2 openssl
-fi
-systemctl enable --now docker
-umask 077
-if [ ! -f .env.flagterm ]; then
-  for key in FLAGTERM_DB_PASSWORD FLAGTERM_APP_SECRET FLAGTERM_WAREHOUSE_SECRET; do
-    printf '%s=%s\\n' "$key" "$(openssl rand -hex 32)"
-  done > .env.flagterm.tmp
-  mv .env.flagterm.tmp .env.flagterm
-fi
-cat > compose.yaml <<'FLAGTERM_COMPOSE'
-${cloudCompose.trimEnd()}
-FLAGTERM_COMPOSE
-docker compose --env-file .env.flagterm up -d
-`;
+  return vmStartupScript(compose, cloudFlagsmithUrl, true);
 }
 
 export async function provision(run: (args: string[]) => Promise<string> | string, { project, zone, machine }: Deployment, startupFile: string) {

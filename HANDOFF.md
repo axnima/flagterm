@@ -6,13 +6,14 @@ Flagterm is a Toggle Wars Track 3 terminal wizard that deploys self-hosted Flags
 
 - **Render** uses a Blueprint to deploy a Docker web service and managed PostgreSQL. The container migrates the database and creates the first admin before serving requests. The wizard connects over the public `onrender.com` HTTPS URL, seeds the demo, and starts it locally. The dashboard requires sign-in, and public account registration is disabled.
 - **Google Cloud** provisions or resumes a Compute Engine VM with an authenticated IAP tunnel. The existing test VM was stopped. A clean deployment through admin setup and the browser demo still needs verification.
-- **Local Docker** remains available through `npm start -- --local`. Railway and AWS are placeholders in the hosting menu.
-- **Verification** covers 16 passing automated tests, local Blueprint and script checks, and a mocked container startup sequence. A live Render deploy is the next milestone.
+- **AWS** provisions or resumes an EC2 instance and opens a Session Manager tunnel. Complete a fresh deploy and stop/resume test in an AWS account. See [AWS setup](README.md#deploy-on-aws).
+- **Local Docker** remains available through `npm start -- --local`. Railway is a placeholder in the hosting menu.
+- **Verification** covers automated tests, local Blueprint and script checks, and a mocked container startup sequence. A live Render deploy is the next milestone.
 
 ## First live Render test
 
-1. Commit the Render milestone as `Add Render deployment option` and push it to GitHub’s default branch so Render can read [the Blueprint](render.yaml).
-2. With Node.js 24.2 or newer, run `npm ci` and `npm start`. Select **Render → Deploy a new instance** and open the link printed by the terminal.
+1. Use the [Blueprint](render.yaml) published on GitHub’s default branch in commit `5847e0e`.
+2. With Node.js 24.2 or newer, run `npm ci` and `npm start`. Select **Render → Deploy a new instance**. The Blueprint opens in your browser. Use the link printed in the terminal if the browser does not open.
 3. Sign in on Render and confirm that both the web service and PostgreSQL are on **Free**. Set `FLAGTERM_ADMIN_EMAIL` and `FLAGTERM_ADMIN_PASSWORD` in Render. The password must be at least 16 characters. Approve the Blueprint.
 4. Paste the service’s `https://…onrender.com` URL in the wizard. After the health check succeeds, sign in with the same Flagsmith credentials. If startup fails, open **Events** and **Logs** for the web service and check the first failing build, migration, or startup step. Share the relevant error without credentials or connection strings.
 5. Open the local demo at `http://127.0.0.1:4173` and submit a test address with the flag Off. In the Flagsmith dashboard, open **Flagterm Demo → Development**, turn `signup_flow` On, and refresh the local demo. Submit a second test address and confirm both were saved using the SQLite command in the [README](README.md#try-the-two-mailing-list-signup-flows).

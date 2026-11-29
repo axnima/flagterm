@@ -10,9 +10,11 @@
   "scripts": {
     "start": "node src/cli.ts",
     "test": "node --test --test-isolation=none test/*.test.ts",
+    "check:https": "node src/check-https.ts",
     "demo": "node demo/server.ts"
   },
   "dependencies": {
+    "@flagsmith/nodejs": "9.1.0",
     "esbuild": "0.28.2",
     "react": "19.3.1",
     "react-dom": "19.3.1"

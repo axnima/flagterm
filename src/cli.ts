@@ -5,6 +5,7 @@ import { Writable } from 'node:stream';
 import { startLocal } from './local.ts';
 import { deployGoogleCloud } from './google-cloud.ts';
 import { deployRender } from './render.ts';
+import { deployAws } from './aws.ts';
 import { chooseOption, MenuCancelled } from './menu.ts';
 import { closeLocalDemo } from './demo-session.ts';
 import { configureDemo, demoProjectName, localFlagsmithUrl, signupFlag } from './setup.ts';
@@ -68,18 +69,19 @@ async function pickHosting() {
   }
   for (;;) {
     const platform = await chooseOption('Where should Flagterm host Flagsmith?', [
-      'Google Cloud', 'Render', 'Railway (not working)', 'AWS (not working)', 'Close the local demo', 'Exit'
+      'Google Cloud', 'Render', 'AWS', 'Railway (not working)', 'Close the local demo', 'Exit'
     ]);
     if (platform === 'Exit') return;
     if (platform === 'Google Cloud') return deployGoogleCloud(ask);
     if (platform === 'Render') return deployRender(ask);
+    if (platform === 'AWS') return deployAws();
     if (platform === 'Close the local demo') {
       console.log(await closeLocalDemo()
         ? 'Local demo closed. Your hosted instance is still managed by its provider.'
         : 'No manageable local demo found. For a demo started with an older Flagterm version, press Ctrl+C in its original terminal.');
       continue;
     }
-    console.log('Choose Google Cloud or Render to deploy.');
+    console.log('Choose Google Cloud, Render, or AWS to deploy.');
   }
 }
 

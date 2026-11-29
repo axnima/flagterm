@@ -66,10 +66,11 @@ test('the VM bootstrap keeps credentials on the VM and reuses the Compose databa
   assert.match(script, /API_URL: http:\/\/127\.0\.0\.1:18000\/api\/v1\//);
 });
 
-test('provisions an IAP-only VM and reuses it on rerun', async () => {
+test('provisions an IAP-only VM and resumes it without recreating resources', async () => {
   const config = { project: 'test-project', zone: 'us-central1-a', machine: 'e2-medium' };
   const created = new Set<string>();
   const calls: string[][] = [];
+  let status = 'RUNNING';
   const run = (args: string[]) => {
     calls.push(args);
     const action = args.findIndex(arg => ['describe', 'create'].includes(arg));
@@ -80,11 +81,15 @@ test('provisions an IAP-only VM and reuses it on rerun', async () => {
       return '';
     }
     if (!created.has(resource)) throw new Error('Resource was not found');
-    return args.includes('--format=value(status)') ? 'RUNNING' : 'Managed by Flagterm';
+    return args.includes('--format=value(status)') ? status : 'Managed by Flagterm';
   };
   assert.equal(await provision(run, config, '/tmp/startup.sh'), 'flagterm-us-central1-a');
+  assert.ok(!calls.some(args => args[2] === 'start'));
+  status = 'TERMINATED';
   assert.equal(await provision(run, config, '/tmp/startup.sh'), 'flagterm-us-central1-a');
   assert.equal(calls.filter(args => args.includes('create')).length, 4);
+  assert.deepEqual(calls.at(-1), ['compute', 'instances', 'start', 'flagterm-us-central1-a',
+    '--zone=us-central1-a', '--project=test-project', '--quiet']);
   const firewall = calls.find(args => args.includes('firewall-rules') && args.includes('create'));
   assert.ok(firewall?.includes('--source-ranges=35.235.240.0/20'));
   assert.ok(firewall.includes('--allow=tcp:8000'));

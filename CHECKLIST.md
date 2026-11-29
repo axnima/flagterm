@@ -11,10 +11,12 @@
 - [x] Close the local demo and tunnel from a second wizard and stop a selected Google Cloud VM.
 - [x] Add Render Blueprint deployment, protected initial admin creation, and local demo connection.
 - [x] Test Render URL validation and readiness handling. Check the Blueprint and container startup script locally.
-- [ ] Commit and push the Render milestone so Render can read the Blueprint from the default branch.
+- [x] Commit and push the Render milestone so Render can read the Blueprint from the default branch.
 - [ ] Deploy the Blueprint in a Render workspace with both resources on the Free plan. Verify dashboard sign-in and both signup flows.
 - [ ] Reconnect through the wizard to the same Render service and verify the project, flag state, and local signups persist. See [the handoff](HANDOFF.md) for the test steps.
 - [ ] Verify a clean deployment, admin bootstrap, resumption and both demo flows in a billing-enabled Google Cloud project.
+- [x] Add AWS EC2 deployment, Session Manager access, and stop/resume controls.
+- [ ] Verify AWS deployment, admin bootstrap, both signup flows, and data retention after stop/resume in an AWS account.
 - [ ] Verify a live SDK request over HTTPS and document optional custom DNS setup.
 - [ ] Measure signup completion in Flagsmith Experimentation and show its Bayesian results.
 - [ ] Guide Grafana and New Relic configuration through their web UIs and confirm a real flag-change event.

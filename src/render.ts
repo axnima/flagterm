@@ -1,3 +1,4 @@
+import { spawn } from 'node:child_process';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { chooseOption } from './menu.ts';
 
@@ -25,7 +26,13 @@ export async function deployRender(ask: (prompt: string) => Promise<string>) {
   const action = await chooseOption('Render', ['Deploy a new instance', 'Connect to an existing instance', 'Cancel']);
   if (action === 'Cancel') return;
   if (action === 'Deploy a new instance') {
-    console.log(`Open this link, sign in to Render, and review the Blueprint:\n${blueprint}\n
+    const opener = process.platform === 'win32' ? ['rundll32.exe', 'url.dll,FileProtocolHandler']
+      : process.platform === 'darwin' ? ['open'] : ['xdg-open'];
+    const [command, ...args] = opener;
+    const browser = spawn(command, [...args, blueprint], { detached: true, stdio: 'ignore', windowsHide: true });
+    browser.on('error', () => {});
+    browser.unref();
+    console.log(`Sign in to Render in your browser and review the Blueprint. If it does not open, use this link:\n${blueprint}\n
 Confirm both the web service and PostgreSQL are on the Free plan.
 Enter FLAGTERM_ADMIN_EMAIL and a FLAGTERM_ADMIN_PASSWORD of at least 16 characters, then deploy.
 Free PostgreSQL expires after 30 days. The public web service can sleep when idle.
