@@ -32,7 +32,11 @@ Flagsmith and its PostgreSQL database run on the same Compute Engine VM. Keep th
 
 Render publishes the service at a public HTTPS URL. Creating new Flagsmith accounts is disabled, and managing flags requires signing in. The PostgreSQL database accepts private connections from Render. The web service sleeps after 15 minutes idle and free PostgreSQL expires after 30 days. Both resources are free within their limits. Bandwidth or build usage above the included allowance can be billed if a payment method is on file. [Render Free plans and limits](https://render.com/docs/free)
 
-To finish testing, close the local app with Ctrl+C and manage the Render web service and PostgreSQL database in the [Render dashboard](https://dashboard.render.com/). Deleting PostgreSQL removes your Flagsmith data.
+Close the local app with Ctrl+C. To cancel an in-progress deploy or delete a resource from the terminal, install the Render CLI and choose **Render → Manage an existing deployment**. The CLI opens a browser for authorization on your first run. Confirm the active workspace, then use the listed resource IDs. [Render CLI setup](https://render.com/docs/cli#setup)
+
+Use **Open Render dashboard** to suspend or resume the web service or disconnect its Blueprint. For a full teardown, disconnect the Blueprint before deleting resources so a later sync cannot recreate them. **Deleting PostgreSQL permanently removes your Flagsmith data.** [Render dashboard](https://dashboard.render.com/) · [Blueprint resource lifecycle](https://render.com/docs/infrastructure-as-code#deleting-resources)
+
+If you are retrying a failed deploy after a fix is pushed, use **Manual Deploy → Deploy latest commit** on the existing service. [Render manual deploys](https://render.com/docs/deploys#manual-deploys)
 
 ## Deploy on AWS
 

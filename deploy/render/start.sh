@@ -6,6 +6,9 @@ export FLAGSMITH_DOMAIN="$RENDER_EXTERNAL_HOSTNAME"
 export DJANGO_ALLOWED_HOSTS="$RENDER_EXTERNAL_HOSTNAME,localhost,127.0.0.1"
 export DJANGO_CSRF_TRUSTED_ORIGINS="https://$RENDER_EXTERNAL_HOSTNAME"
 export API_URL="https://$RENDER_EXTERNAL_HOSTNAME/api/v1/"
+# Render mounts a fresh /tmp, and migrations load metrics before the server starts.
+PROMETHEUS_MULTIPROC_DIR=$(mktemp -d "${TMPDIR:-/tmp}/flagsmith-prometheus.XXXXXX")
+export PROMETHEUS_MULTIPROC_DIR
 
 flagsmith migrate
 flagsmith shell --command '
